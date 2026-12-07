@@ -29,5 +29,8 @@ if(ITCH_SANITIZE)
   target_compile_definitions(itch_options INTERFACE ITCH_EXPECT_SANITIZERS=1)
 endif()
 
+add_library(itch INTERFACE)
+target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 enable_testing()
 add_subdirectory(tests)

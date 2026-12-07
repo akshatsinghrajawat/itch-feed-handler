@@ -4,7 +4,7 @@ I'm writing a decoder for Nasdaq's TotalView-ITCH 5.0 feed in C++, and on top of
 
 ## Where it stands
 
-Nothing works yet. I've just created the repo. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
+The BinaryFILE framing and the big-endian readers work and are tested on hand-made bytes. No message is decoded yet, and none of it has run on the real file. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
 
 I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
 
@@ -34,4 +34,12 @@ Every check I write is written by me, so if I misread the spec, my tests will pr
 
 ## Building
 
-Not yet. Instructions will come with the first code.
+You need CMake 3.20 or newer and a C++20 compiler.
+
+```
+cmake -S . -B build
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+For the sanitizer build add `-DCMAKE_BUILD_TYPE=Debug -DITCH_SANITIZE=ON` to the first command.

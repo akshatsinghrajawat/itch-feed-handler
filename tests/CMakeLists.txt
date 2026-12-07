@@ -1,3 +1,5 @@
-add_executable(smoke_test smoke_test.cpp)
-target_link_libraries(smoke_test PRIVATE itch_options)
-add_test(NAME smoke_test COMMAND smoke_test)
+foreach(name smoke_test bytes_test framing_test)
+  add_executable(${name} ${name}.cpp)
+  target_link_libraries(${name} PRIVATE itch itch_options)
+  add_test(NAME ${name} COMMAND ${name})
+endforeach()
