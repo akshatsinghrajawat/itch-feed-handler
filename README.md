@@ -1,0 +1,37 @@
+# Nasdaq ITCH 5.0
+
+I'm writing a decoder for Nasdaq's TotalView-ITCH 5.0 feed in C++, and on top of it an order book builder that tracks many symbols at once. It's my next project after the order matching engine.
+
+## Where it stands
+
+Nothing works yet. I've just created the repo. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
+
+I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
+
+## The plan
+
+The decoder will handle all 23 message types in the BinaryFILE format. The book builder only needs seven of them: Add, Add with MPID, Executed, Executed with Price, Cancel, Delete and Replace.
+
+I'm writing two books. The first is a plain one, `std::map` plus `unordered_map`, and its only job is to be obviously correct. The second is the one I care about: a flat hash table for orders, a preallocated pool, and intrusive queues per price level. I'll check the fast book against the simple one on the same input, and only then measure it.
+
+When the data does something odd, like a cancel for an order I never saw, the code will count it and keep going. I want those counts in the output.
+
+## What I'm not doing
+
+A/B feed arbitration, snapshot recovery, multithreaded pipelines, kernel bypass, FPGAs. I couldn't build any of these properly on my own, and I'd rather leave them out than fake them. If I get further, I'll try MoldUDP64 over local UDP multicast, but that's not promised.
+
+## Data
+
+I'm using Nasdaq's sample file for 30 December 2019, about 3.5 GB compressed. I haven't checked its terms of use yet, so I'm not committing any exchange data to the repo, and I'll stream it straight from the `.gz` instead of unpacking it.
+
+## Numbers
+
+There aren't any yet. When there are, the main figure will be throughput over a full day. This project reads a file, so I won't call anything tick-to-trade or wire-to-book latency.
+
+## What could be wrong
+
+Every check I write is written by me, so if I misread the spec, my tests will probably misread it the same way. A second parser and a comparison against an outside source will help, but they won't remove that risk. I'll write down here how far the checking actually went.
+
+## Building
+
+Not yet. Instructions will come with the first code.

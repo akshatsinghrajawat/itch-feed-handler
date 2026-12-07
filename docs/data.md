@@ -1,0 +1,31 @@
+# Data
+
+What I know about the sample file. Where it says "not checked", I haven't checked it. I'll fill these in as I go and commit each change separately.
+
+**The file.** The day is 30 December 2019. Another project lists the day files under `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/`, but I haven't opened that listing myself, so the download location, the file name and the SHA-256 are all not recorded yet. It should be around 3.5 GB compressed, going by that project, and I haven't measured it. The uncompressed size is not measured either. The same project reports 268,744,780 messages for the day. I'll compare that with my own count after M3.
+
+**Terms of use.** Not read yet. The only notice I've come across is from 2008 and says the files are for internal testing. Until I've read the current terms, no exchange data goes in this repo and I won't publish per-symbol results.
+
+**Disk.** Not measured. I stream the file from the `.gz` and never store it uncompressed.
+
+**Outside data for the book comparison.** Top-ten-level data from a vendor for 2019-12-30 on three symbols: cost, terms and availability not checked. Official closing prices for that day: not checked. That one is only a bonus check.
+
+## Commands
+
+```
+df -h ~
+sha256sum <file>.gz
+zcat <file>.gz | wc -c
+```
+
+The last one reads the whole file and takes a while.
+
+For development I cut a 1 GB prefix and keep it under `data/`, which git ignores:
+
+```
+mkdir -p data
+head -c 1G <file>.gz > data/prefix-1g.gz
+zcat data/prefix-1g.gz | head -c 100
+```
+
+`zcat` complains about an unexpected end of file on a cut prefix. The data before the cut still comes out.
