@@ -4,7 +4,7 @@ I'm writing a decoder for Nasdaq's TotalView-ITCH 5.0 feed in C++, and on top of
 
 ## Where it stands
 
-The BinaryFILE framing and the big-endian readers work and are tested on hand-made bytes. No message is decoded yet, and none of it has run on the real file. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
+The BinaryFILE framing, the big-endian readers and the decoders for the seven book messages work and are tested on hand-made bytes. The other sixteen types aren't decoded yet, and I haven't run any of it on the real file. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
 
 I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
 

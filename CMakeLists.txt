@@ -32,5 +32,8 @@ endif()
 add_library(itch INTERFACE)
 target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+add_executable(dump_book tools/dump_book.cpp)
+target_link_libraries(dump_book PRIVATE itch itch_options)
+
 enable_testing()
 add_subdirectory(tests)

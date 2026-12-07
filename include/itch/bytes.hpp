@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace itch {
 
@@ -23,6 +25,14 @@ inline std::uint64_t load_be48(const std::byte* p) noexcept {
 
 inline std::uint64_t load_be64(const std::byte* p) noexcept {
     return (std::uint64_t{load_be32(p)} << 32) | load_be32(p + 4);
+}
+
+// Alpha fields stay as they are on the wire: space padded, no terminator.
+template <std::size_t N>
+std::array<char, N> load_alpha(const std::byte* p) noexcept {
+    std::array<char, N> out;
+    std::memcpy(out.data(), p, N);
+    return out;
 }
 
 }  // namespace itch
