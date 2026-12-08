@@ -2,23 +2,19 @@
 #include <cstddef>
 
 #include "check.hpp"
-#include "hex.hpp"
+#include "fixtures.hpp"
 #include "itch/decode.hpp"
 
 namespace {
 
-//   type, locate, tracking, timestamp, then the body in spec order
-const Bytes event = hex("53 1234 5678 010203040506 51");
-const Bytes directory = hex(
-    "52 1234 5678 010203040506 5a565a5a54202020 47 44 31323334 4e 43 5859 50 4d 4b 32 4a "
-    "41424344 57");
-const Bytes action = hex("48 1234 5678 010203040506 5a565a5a54202020 54 52 4c554450");
-const Bytes reg_sho = hex("59 1234 5678 010203040506 5a565a5a54202020 31");
-const Bytes participant = hex("4c 1234 5678 010203040506 51575254 5a565a5a54202020 59 4e 41");
-const Bytes decline = hex(
-    "56 1234 5678 010203040506 1112131415161718 2122232425262728 3132333435363738");
-const Bytes breach = hex("57 1234 5678 010203040506 32");
-const Bytes ipo = hex("4b 1234 5678 010203040506 5a565a5a54202020 31323334 41 41424344");
+using golden::event;
+using golden::directory;
+using golden::action;
+using golden::reg_sho;
+using golden::participant;
+using golden::decline;
+using golden::breach;
+using golden::ipo;
 
 struct Recorder {
     int calls = 0;

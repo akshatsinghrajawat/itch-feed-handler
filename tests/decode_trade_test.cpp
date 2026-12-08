@@ -3,28 +3,19 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "hex.hpp"
+#include "fixtures.hpp"
 #include "itch/decode.hpp"
 
 namespace {
 
-//   type, locate, tracking, timestamp, then the body in spec order
-const Bytes trade = hex(
-    "50 1234 5678 010203040506 1112131415161718 53 31323334 5a565a5a54202020 41424344 "
-    "5152535455565758");
-const Bytes cross = hex(
-    "51 1234 5678 010203040506 2122232425262728 5a565a5a54202020 41424344 5152535455565758 4f");
-const Bytes broken = hex("42 1234 5678 010203040506 5152535455565758");
-const Bytes imbalance = hex(
-    "49 1234 5678 010203040506 1112131415161718 2122232425262728 42 5a565a5a54202020 "
-    "41424344 51525354 61626364 43 4c");
-const Bytes collar = hex(
-    "4a 1234 5678 010203040506 5a565a5a54202020 41424344 51525354 61626364 31323334");
-const Bytes halt = hex("68 1234 5678 010203040506 5a565a5a54202020 51 48");
-const Bytes retail = hex("4e 1234 5678 010203040506 5a565a5a54202020 41");
-const Bytes listing = hex(
-    "4f 1234 5678 010203040506 5a565a5a54202020 59 41424344 51525354 61626364 "
-    "1112131415161718 71727374 21222324");
+using golden::trade;
+using golden::cross;
+using golden::broken;
+using golden::imbalance;
+using golden::collar;
+using golden::halt;
+using golden::retail;
+using golden::listing;
 
 struct Recorder {
     int calls = 0;

@@ -12,6 +12,7 @@ endif()
 
 option(ITCH_WERROR "Treat warnings as errors" ON)
 option(ITCH_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ITCH_FUZZ "Build the libFuzzer target, needs Clang" OFF)
 
 add_library(itch_options INTERFACE)
 target_compile_options(itch_options INTERFACE
@@ -34,6 +35,19 @@ target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 add_executable(dump_messages tools/dump_messages.cpp)
 target_link_libraries(dump_messages PRIVATE itch itch_options)
+
+if(ITCH_FUZZ)
+  add_executable(fuzz_decode fuzz/fuzz_decode.cpp)
+  target_include_directories(fuzz_decode PRIVATE tests)
+  target_compile_options(fuzz_decode PRIVATE
+    -g -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined)
+  target_link_options(fuzz_decode PRIVATE -fsanitize=fuzzer,address,undefined)
+  target_link_libraries(fuzz_decode PRIVATE itch itch_options)
+
+  add_executable(make_seeds fuzz/make_seeds.cpp)
+  target_include_directories(make_seeds PRIVATE tests)
+  target_link_libraries(make_seeds PRIVATE itch itch_options)
+endif()
 
 enable_testing()
 add_subdirectory(tests)

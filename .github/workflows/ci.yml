@@ -30,3 +30,26 @@ jobs:
         run: cmake --build build -j
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lower mmap randomization
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Install the fuzzer runtime
+        run: sudo apt-get update && sudo apt-get install -y clang-18 libclang-rt-18-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++-18 -DITCH_FUZZ=ON
+      - name: Build
+        run: cmake --build build -j --target fuzz_decode make_seeds
+      - name: Fuzz for ten minutes
+        run: |
+          ./build/make_seeds corpus
+          ./build/fuzz_decode -max_total_time=600 -timeout=10 -max_len=4096 corpus
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failure
+          path: crash-*

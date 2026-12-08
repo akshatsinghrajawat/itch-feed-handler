@@ -1,6 +1,8 @@
 build*/
 .cache/
 .venv/
+corpus/
+crash-*
 compile_commands.json
 
 # exchange data never goes in the repo

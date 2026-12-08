@@ -2,24 +2,18 @@
 #include <cstddef>
 
 #include "check.hpp"
-#include "hex.hpp"
+#include "fixtures.hpp"
 #include "itch/decode.hpp"
 
 namespace {
 
-// No two fields of a fixture share a value, so a swapped offset can't pass.
-//   type, locate, tracking, timestamp, then the body in spec order
-const Bytes add = hex(
-    "41 1234 5678 010203040506 1112131415161718 53 31323334 5a565a5a54202020 41424344");
-const Bytes add_mpid = hex(
-    "46 1234 5678 010203040506 1112131415161718 53 31323334 5a565a5a54202020 41424344 51575254");
-const Bytes executed = hex("45 1234 5678 010203040506 1112131415161718 31323334 5152535455565758");
-const Bytes executed_price = hex(
-    "43 1234 5678 010203040506 1112131415161718 31323334 5152535455565758 4e 61626364");
-const Bytes cancel = hex("58 1234 5678 010203040506 1112131415161718 31323334");
-const Bytes erase = hex("44 1234 5678 010203040506 1112131415161718");
-const Bytes replace = hex(
-    "55 1234 5678 010203040506 1112131415161718 2122232425262728 31323334 41424344");
+using golden::add;
+using golden::add_mpid;
+using golden::executed;
+using golden::executed_price;
+using golden::cancel;
+using golden::erase;
+using golden::replace;
 
 struct Recorder {
     int calls = 0;

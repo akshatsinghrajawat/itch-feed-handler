@@ -4,7 +4,7 @@ I'm writing a decoder for Nasdaq's TotalView-ITCH 5.0 feed in C++, and on top of
 
 ## Where it stands
 
-The BinaryFILE framing, the big-endian readers and the decoders for all 23 message types work and are tested on hand-made bytes. Unknown types and wrong lengths are counted and skipped. I haven't run any of it on the real file. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
+The BinaryFILE framing, the big-endian readers and the decoders for all 23 message types work and are tested on hand-made bytes. Unknown types and wrong lengths are counted and skipped. A libFuzzer target runs over framing and decoding for ten minutes on every push; that shows it holds up against bad input, not that the values it reads are right. I haven't run any of it on the real file. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
 
 I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
 
@@ -43,3 +43,12 @@ ctest --test-dir build --output-on-failure
 ```
 
 For the sanitizer build add `-DCMAKE_BUILD_TYPE=Debug -DITCH_SANITIZE=ON` to the first command.
+
+The fuzzer needs Clang and its runtime:
+
+```
+cmake -S . -B build-fuzz -DCMAKE_CXX_COMPILER=clang++ -DITCH_FUZZ=ON
+cmake --build build-fuzz -j --target fuzz_decode make_seeds
+./build-fuzz/make_seeds corpus
+./build-fuzz/fuzz_decode -max_total_time=60 corpus
+```
