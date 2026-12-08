@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
+#include <type_traits>
 
 #include "itch/bytes.hpp"
 #include "itch/counters.hpp"
@@ -77,15 +79,92 @@ inline OrderReplace decode<OrderReplace>(WireView<OrderReplace> m) noexcept {
             load_be32(p + 31)};
 }
 
+template <>
+inline SystemEvent decode<SystemEvent>(WireView<SystemEvent> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p), static_cast<char>(p[11])};
+}
+
+template <>
+inline StockDirectory decode<StockDirectory>(WireView<StockDirectory> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p),
+            load_alpha<8>(p + 11),
+            static_cast<char>(p[19]),
+            static_cast<char>(p[20]),
+            load_be32(p + 21),
+            static_cast<char>(p[25]),
+            static_cast<char>(p[26]),
+            load_alpha<2>(p + 27),
+            static_cast<char>(p[29]),
+            static_cast<char>(p[30]),
+            static_cast<char>(p[31]),
+            static_cast<char>(p[32]),
+            static_cast<char>(p[33]),
+            load_be32(p + 34),
+            static_cast<char>(p[38])};
+}
+
+template <>
+inline TradingAction decode<TradingAction>(WireView<TradingAction> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p), load_alpha<8>(p + 11), static_cast<char>(p[19]),
+            static_cast<char>(p[20]), load_alpha<4>(p + 21)};
+}
+
+template <>
+inline RegShoRestriction decode<RegShoRestriction>(WireView<RegShoRestriction> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p), load_alpha<8>(p + 11), static_cast<char>(p[19])};
+}
+
+template <>
+inline ParticipantPosition decode<ParticipantPosition>(WireView<ParticipantPosition> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p),
+            load_alpha<4>(p + 11),
+            load_alpha<8>(p + 15),
+            static_cast<char>(p[23]),
+            static_cast<char>(p[24]),
+            static_cast<char>(p[25])};
+}
+
+template <>
+inline MwcbDeclineLevel decode<MwcbDeclineLevel>(WireView<MwcbDeclineLevel> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p), load_be64(p + 11), load_be64(p + 19), load_be64(p + 27)};
+}
+
+template <>
+inline MwcbStatus decode<MwcbStatus>(WireView<MwcbStatus> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p), static_cast<char>(p[11])};
+}
+
+template <>
+inline IpoQuotingPeriod decode<IpoQuotingPeriod>(WireView<IpoQuotingPeriod> m) noexcept {
+    const std::byte* p = m.data();
+    return {decode_header(p), load_alpha<8>(p + 11), load_be32(p + 19),
+            static_cast<char>(p[23]), load_be32(p + 24)};
+}
+
 namespace detail {
 
+// zero for a message with no Price(4) field
+template <class Message>
+std::uint32_t price_of(const Message&) noexcept {
+    return 0;
+}
 inline std::uint32_t price_of(const AddOrder& m) noexcept { return m.price; }
 inline std::uint32_t price_of(const AddOrderMpid& m) noexcept { return m.order.price; }
 inline std::uint32_t price_of(const OrderExecutedWithPrice& m) noexcept { return m.price; }
 inline std::uint32_t price_of(const OrderReplace& m) noexcept { return m.price; }
-inline std::uint32_t price_of(const OrderExecuted&) noexcept { return 0; }
-inline std::uint32_t price_of(const OrderCancel&) noexcept { return 0; }
-inline std::uint32_t price_of(const OrderDelete&) noexcept { return 0; }
+inline std::uint32_t price_of(const IpoQuotingPeriod& m) noexcept { return m.price; }
+
+// section 1.1 lists these six
+inline bool known_event_code(char code) noexcept {
+    return std::string_view("OSQMEC").find(code) != std::string_view::npos;
+}
 
 template <class Message, class Handler>
 void deliver(std::span<const std::byte> m, Handler& handler, Counters& counters) {
@@ -96,6 +175,9 @@ void deliver(std::span<const std::byte> m, Handler& handler, Counters& counters)
     const Message message = decode<Message>(m.template first<Message::wire_size>());
     // counted, never rejected (ADR-010)
     if (price_of(message) > max_price) ++counters.price_above_max;
+    if constexpr (std::is_same_v<Message, SystemEvent>) {
+        if (!known_event_code(message.event_code)) ++counters.unknown_event_code;
+    }
     handler.on(message);
 }
 
@@ -117,6 +199,18 @@ void dispatch(std::span<const std::byte> m, Handler& handler, Counters& counters
         case OrderCancel::type: return detail::deliver<OrderCancel>(m, handler, counters);
         case OrderDelete::type: return detail::deliver<OrderDelete>(m, handler, counters);
         case OrderReplace::type: return detail::deliver<OrderReplace>(m, handler, counters);
+        case SystemEvent::type: return detail::deliver<SystemEvent>(m, handler, counters);
+        case StockDirectory::type: return detail::deliver<StockDirectory>(m, handler, counters);
+        case TradingAction::type: return detail::deliver<TradingAction>(m, handler, counters);
+        case RegShoRestriction::type:
+            return detail::deliver<RegShoRestriction>(m, handler, counters);
+        case ParticipantPosition::type:
+            return detail::deliver<ParticipantPosition>(m, handler, counters);
+        case MwcbDeclineLevel::type:
+            return detail::deliver<MwcbDeclineLevel>(m, handler, counters);
+        case MwcbStatus::type: return detail::deliver<MwcbStatus>(m, handler, counters);
+        case IpoQuotingPeriod::type:
+            return detail::deliver<IpoQuotingPeriod>(m, handler, counters);
         // the other types have no decoder yet, so I don't count them as unknown either
         default: return;
     }

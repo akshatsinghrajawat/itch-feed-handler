@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the output of dump_book with what itchfeed reads from the same bytes."""
+"""Compare the output of dump_messages with what itchfeed reads from the same bytes."""
 
 import sys
 from collections import Counter
@@ -14,6 +14,14 @@ PARSERS = {
     "X": messages.OrderCancelMessage,
     "D": messages.OrderDeleteMessage,
     "U": messages.OrderReplaceMessage,
+    "S": messages.SystemEventMessage,
+    "R": messages.StockDirectoryMessage,
+    "H": messages.StockTradingActionMessage,
+    "Y": messages.RegSHOMessage,
+    "L": messages.MarketParticipantPositionMessage,
+    "V": messages.MWCBDeclineLeveMessage,
+    "W": messages.MWCBStatusMessage,
+    "K": messages.IPOQuotingPeriodUpdateMessage,
 }
 
 

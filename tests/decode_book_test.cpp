@@ -1,33 +1,11 @@
 #include <array>
 #include <cstddef>
-#include <string_view>
-#include <vector>
 
 #include "check.hpp"
+#include "hex.hpp"
 #include "itch/decode.hpp"
 
 namespace {
-
-using Bytes = std::vector<std::byte>;
-
-int nibble(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
-
-// spaces are only there so the fields can be read against the spec table
-Bytes hex(std::string_view text) {
-    Bytes out;
-    int high = -1;
-    for (const char c : text) {
-        if (c == ' ') continue;
-        if (high < 0) {
-            high = nibble(c);
-        } else {
-            out.push_back(static_cast<std::byte>(high * 16 + nibble(c)));
-            high = -1;
-        }
-    }
-    CHECK(high < 0);
-    return out;
-}
 
 // No two fields of a fixture share a value, so a swapped offset can't pass.
 //   type, locate, tracking, timestamp, then the body in spec order
@@ -60,6 +38,11 @@ struct Recorder {
     void on(const itch::OrderCancel& m) { ++calls, x = m; }
     void on(const itch::OrderDelete& m) { ++calls, d = m; }
     void on(const itch::OrderReplace& m) { ++calls, u = m; }
+    // anything that isn't a book message
+    template <class Other>
+    void on(const Other&) {
+        ++calls;
+    }
 };
 
 Recorder decoded(const Bytes& m) {
@@ -182,11 +165,11 @@ void empty_message() {
 }
 
 void other_types_are_left_alone() {
-    Bytes system_event(12, std::byte{0});
-    system_event.front() = std::byte{'S'};
+    Bytes trade(44, std::byte{0});
+    trade.front() = std::byte{'P'};
     Recorder r;
     itch::Counters counters;
-    itch::dispatch(system_event, r, counters);
+    itch::dispatch(trade, r, counters);
     CHECK(r.calls == 0);
     CHECK(counters.wrong_length == 0);
 }

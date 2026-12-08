@@ -1,4 +1,4 @@
-// Prints the first messages of each book type as raw hex plus the decoded values, for
+// Prints the first messages of each decoded type as raw hex plus the decoded values, for
 // crosscheck.py. Reads an uncompressed BinaryFILE stream on stdin.
 
 #include <array>
@@ -13,7 +13,7 @@
 
 namespace {
 
-constexpr std::string_view types = "AFECXDU";
+constexpr std::string_view types = "AFECXDUSRHYLVWK";
 constexpr int per_type = 100;
 
 using ull = unsigned long long;
@@ -73,6 +73,64 @@ struct Printer {
         number("new_order_reference_number", m.new_reference);
         number("shares", m.shares);
         number("price", m.price);
+    }
+    void on(const itch::SystemEvent& m) {
+        header(m.header);
+        flag("event_code", m.event_code);
+    }
+    void on(const itch::StockDirectory& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        flag("market_category", m.market_category);
+        flag("financial_status_indicator", m.financial_status);
+        number("round_lot_size", m.round_lot_size);
+        flag("round_lots_only", m.round_lots_only);
+        flag("issue_classification", m.issue_classification);
+        alpha("issue_sub_type", m.issue_sub_type);
+        flag("authenticity", m.authenticity);
+        flag("short_sale_threshold_indicator", m.short_sale_threshold);
+        flag("ipo_flag", m.ipo_flag);
+        flag("luld_ref", m.luld_tier);
+        flag("etp_flag", m.etp_flag);
+        number("etp_leverage_factor", m.etp_leverage_factor);
+        flag("inverse_indicator", m.inverse_indicator);
+    }
+    void on(const itch::TradingAction& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        flag("trading_state", m.trading_state);
+        flag("reserved", m.reserved);
+        alpha("reason", m.reason);
+    }
+    void on(const itch::RegShoRestriction& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        flag("reg_sho_action", m.action);
+    }
+    void on(const itch::ParticipantPosition& m) {
+        header(m.header);
+        alpha("mpid", m.mpid);
+        alpha("stock", m.stock);
+        flag("primary_market_maker", m.primary_market_maker);
+        flag("market_maker_mode", m.market_maker_mode);
+        flag("market_participant_state", m.state);
+    }
+    void on(const itch::MwcbDeclineLevel& m) {
+        header(m.header);
+        number("level1_price", m.level1);
+        number("level2_price", m.level2);
+        number("level3_price", m.level3);
+    }
+    void on(const itch::MwcbStatus& m) {
+        header(m.header);
+        flag("breached_level", m.breached_level);
+    }
+    void on(const itch::IpoQuotingPeriod& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        number("ipo_release_time", m.release_time);
+        flag("ipo_release_qualifier", m.release_qualifier);
+        number("ipo_price", m.price);
     }
 };
 
