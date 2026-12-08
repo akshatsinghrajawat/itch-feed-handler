@@ -22,6 +22,14 @@ PARSERS = {
     "V": messages.MWCBDeclineLeveMessage,
     "W": messages.MWCBStatusMessage,
     "K": messages.IPOQuotingPeriodUpdateMessage,
+    "P": messages.NonCrossTradeMessage,
+    "Q": messages.CrossTradeMessage,
+    "B": messages.BrokenTradeMessage,
+    "I": messages.NOIIMessage,
+    "J": messages.LULDAuctionCollarMessage,
+    "h": messages.OperationalHaltMessage,
+    "N": messages.RetailPriceImprovementIndicator,
+    "O": messages.DLCRMessage,
 }
 
 

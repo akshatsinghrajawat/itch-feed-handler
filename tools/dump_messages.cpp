@@ -1,11 +1,10 @@
-// Prints the first messages of each decoded type as raw hex plus the decoded values, for
-// crosscheck.py. Reads an uncompressed BinaryFILE stream on stdin.
+// Prints the first messages of each type as raw hex plus the decoded values, for crosscheck.py.
+// Reads an uncompressed BinaryFILE stream on stdin to the end and reports totals on stderr.
 
 #include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
-#include <string_view>
 #include <vector>
 
 #include "itch/decode.hpp"
@@ -13,7 +12,6 @@
 
 namespace {
 
-constexpr std::string_view types = "AFECXDUSRHYLVWK";
 constexpr int per_type = 100;
 
 using ull = unsigned long long;
@@ -132,6 +130,74 @@ struct Printer {
         flag("ipo_release_qualifier", m.release_qualifier);
         number("ipo_price", m.price);
     }
+    void on(const itch::Trade& m) {
+        header(m.header);
+        number("order_reference_number", m.reference);
+        flag("buy_sell_indicator", m.side);
+        number("shares", m.shares);
+        alpha("stock", m.stock);
+        number("price", m.price);
+        number("match_number", m.match_number);
+    }
+    void on(const itch::CrossTrade& m) {
+        header(m.header);
+        number("shares", m.shares);
+        alpha("stock", m.stock);
+        number("cross_price", m.price);
+        number("match_number", m.match_number);
+        flag("cross_type", m.cross_type);
+    }
+    void on(const itch::BrokenTrade& m) {
+        header(m.header);
+        number("match_number", m.match_number);
+    }
+    void on(const itch::Imbalance& m) {
+        header(m.header);
+        number("paired_shares", m.paired_shares);
+        number("imbalance_shares", m.imbalance_shares);
+        flag("imbalance_direction", m.direction);
+        alpha("stock", m.stock);
+        number("far_price", m.far_price);
+        number("near_price", m.near_price);
+        number("current_reference_price", m.reference_price);
+        flag("cross_type", m.cross_type);
+        flag("variation_indicator", m.variation_indicator);
+    }
+    void on(const itch::LuldCollar& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        number("auction_collar_reference_price", m.reference_price);
+        number("upper_auction_collar_price", m.upper_price);
+        number("lower_auction_collar_price", m.lower_price);
+        number("auction_collar_extention", m.extension);  // itchfeed's spelling
+    }
+    void on(const itch::OperationalHalt& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        flag("market_code", m.market_code);
+        flag("operational_halt_action", m.action);
+    }
+    void on(const itch::RetailInterest& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        flag("interest_flag", m.interest_flag);
+    }
+    void on(const itch::DirectListing& m) {
+        header(m.header);
+        alpha("stock", m.stock);
+        flag("open_eligibility_status", m.open_eligibility);
+        number("minimum_allowable_price", m.min_price);
+        number("maximum_allowable_price", m.max_price);
+        number("near_execution_price", m.near_price);
+        number("near_execution_time", m.near_time);
+        number("lower_price_range_collar", m.lower_collar);
+        number("upper_price_range_collar", m.upper_collar);
+    }
+};
+
+struct Ignore {
+    template <class Message>
+    void on(const Message&) {}
 };
 
 }  // namespace
@@ -139,12 +205,12 @@ struct Printer {
 int main() {
     std::vector<std::byte> buffer(1 << 20);  // far more than the longest frame
     std::size_t have = 0;
-    std::array<int, types.size()> seen{};
-    std::size_t wanted = types.size() * per_type;
-    itch::Counters counters;
+    std::array<ull, 256> seen{};
+    itch::Counters counters;  // over the whole input, not just what gets printed
     Printer printer;
+    Ignore ignore;
 
-    while (wanted > 0) {
+    for (;;) {
         const std::size_t got =
             std::fread(buffer.data() + have, 1, buffer.size() - have, stdin);
         if (got == 0) break;
@@ -153,18 +219,18 @@ int main() {
         itch::FrameReader reader({buffer.data(), have});
         itch::Frame frame = reader.next();
         for (; frame.status == itch::FrameStatus::message; frame = reader.next()) {
-            const auto type = types.find(static_cast<char>(frame.message.front()));
-            if (type == std::string_view::npos || seen[type] == per_type) continue;
+            const auto type = std::to_integer<std::size_t>(frame.message.front());
+            itch::dispatch(frame.message, ignore, counters);
+            // unknown types and wrong lengths are only counted
+            if (itch::message_lengths[type] != frame.message.size()) continue;
+            if (seen[type]++ >= per_type) continue;
 
-            const auto wrong_before = counters.wrong_length;
             for (const std::byte b : frame.message) {
                 std::printf("%02x", std::to_integer<unsigned>(b));
             }
-            itch::dispatch(frame.message, printer, counters);
+            itch::Counters printed_again;
+            itch::dispatch(frame.message, printer, printed_again);
             std::printf("\n");
-            if (counters.wrong_length != wrong_before) continue;
-            ++seen[type];
-            --wanted;
         }
         if (frame.status == itch::FrameStatus::end_marker) break;
 
@@ -172,8 +238,12 @@ int main() {
         std::memmove(buffer.data(), buffer.data() + reader.consumed(), have);
     }
 
-    for (std::size_t i = 0; i < types.size(); ++i) {
-        std::fprintf(stderr, "%c: %d\n", types[i], seen[i]);
+    for (std::size_t type = 0; type < seen.size(); ++type) {
+        if (itch::message_lengths[type] == 0) continue;
+        std::fprintf(stderr, "%c: %llu\n", static_cast<char>(type), seen[type]);
     }
+    std::fprintf(stderr, "unknown_type: %llu\n", ull{counters.unknown_type});
     std::fprintf(stderr, "wrong_length: %llu\n", ull{counters.wrong_length});
+    std::fprintf(stderr, "price_above_max: %llu\n", ull{counters.price_above_max});
+    std::fprintf(stderr, "unknown_event_code: %llu\n", ull{counters.unknown_event_code});
 }

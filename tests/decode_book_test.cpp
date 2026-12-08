@@ -164,16 +164,6 @@ void empty_message() {
     CHECK(counters.wrong_length == 1);
 }
 
-void other_types_are_left_alone() {
-    Bytes trade(44, std::byte{0});
-    trade.front() = std::byte{'P'};
-    Recorder r;
-    itch::Counters counters;
-    itch::dispatch(trade, r, counters);
-    CHECK(r.calls == 0);
-    CHECK(counters.wrong_length == 0);
-}
-
 }  // namespace
 
 int main() {
@@ -181,5 +171,4 @@ int main() {
     wrong_lengths();
     prices_above_the_maximum();
     empty_message();
-    other_types_are_left_alone();
 }

@@ -162,4 +162,110 @@ struct IpoQuotingPeriod {
     std::uint32_t price;
 };
 
+struct Trade {
+    static constexpr char type = 'P';
+    static constexpr std::size_t wire_size = 44;
+    Header header;
+    std::uint64_t reference;
+    char side;
+    std::uint32_t shares;
+    std::array<char, 8> stock;
+    std::uint32_t price;
+    std::uint64_t match_number;
+};
+
+struct CrossTrade {
+    static constexpr char type = 'Q';
+    static constexpr std::size_t wire_size = 40;
+    Header header;
+    std::uint64_t shares;  // eight bytes here, four on an order
+    std::array<char, 8> stock;
+    std::uint32_t price;
+    std::uint64_t match_number;
+    char cross_type;
+};
+
+struct BrokenTrade {
+    static constexpr char type = 'B';
+    static constexpr std::size_t wire_size = 19;
+    Header header;
+    std::uint64_t match_number;
+};
+
+struct Imbalance {
+    static constexpr char type = 'I';
+    static constexpr std::size_t wire_size = 50;
+    Header header;
+    std::uint64_t paired_shares;
+    std::uint64_t imbalance_shares;
+    char direction;
+    std::array<char, 8> stock;
+    std::uint32_t far_price;
+    std::uint32_t near_price;
+    std::uint32_t reference_price;
+    char cross_type;
+    char variation_indicator;
+};
+
+struct LuldCollar {
+    static constexpr char type = 'J';
+    static constexpr std::size_t wire_size = 35;
+    Header header;
+    std::array<char, 8> stock;
+    std::uint32_t reference_price;
+    std::uint32_t upper_price;
+    std::uint32_t lower_price;
+    std::uint32_t extension;
+};
+
+// lower case h. Upper case H is TradingAction, a different message.
+struct OperationalHalt {
+    static constexpr char type = 'h';
+    static constexpr std::size_t wire_size = 21;
+    Header header;
+    std::array<char, 8> stock;
+    char market_code;
+    char action;
+};
+
+struct RetailInterest {
+    static constexpr char type = 'N';
+    static constexpr std::size_t wire_size = 20;
+    Header header;
+    std::array<char, 8> stock;
+    char interest_flag;
+};
+
+struct DirectListing {
+    static constexpr char type = 'O';
+    static constexpr std::size_t wire_size = 48;
+    Header header;
+    std::array<char, 8> stock;
+    char open_eligibility;
+    std::uint32_t min_price;
+    std::uint32_t max_price;
+    std::uint32_t near_price;
+    std::uint64_t near_time;
+    std::uint32_t lower_collar;
+    std::uint32_t upper_collar;
+};
+
+namespace detail {
+
+template <class... Messages>
+constexpr std::array<std::uint8_t, 256> make_length_table() noexcept {
+    std::array<std::uint8_t, 256> table{};
+    ((table[static_cast<unsigned char>(Messages::type)] = Messages::wire_size), ...);
+    return table;
+}
+
+}  // namespace detail
+
+// Expected length by type byte, 0 for a byte that isn't a message type.
+inline constexpr auto message_lengths = detail::make_length_table<
+    SystemEvent, StockDirectory, TradingAction, RegShoRestriction, ParticipantPosition,
+    MwcbDeclineLevel, MwcbStatus, IpoQuotingPeriod, LuldCollar, OperationalHalt, AddOrder,
+    AddOrderMpid, OrderExecuted, OrderExecutedWithPrice, OrderCancel, OrderDelete, OrderReplace,
+    Trade, CrossTrade, BrokenTrade, Imbalance, RetailInterest, DirectListing>();
+
 }  // namespace itch

@@ -10,7 +10,7 @@ What I know about the sample file. Where it says "not checked", I haven't checke
 
 **Outside data for the book comparison.** Top-ten-level data from a vendor for 2019-12-30 on three symbols: cost, terms and availability not checked. Official closing prices for that day: not checked. That one is only a bonus check.
 
-**Decoder cross-check.** `tools/dump_messages` prints the first 100 messages of each decoded type with the values my decoders read, and `tools/crosscheck.py` parses the same bytes with [itchfeed](https://github.com/bbalouki/itch) 1.6.4 and compares every field. Not run on the real file yet.
+**Decoder cross-check.** `tools/dump_messages` prints the first 100 messages of each type with the values my decoders read, plus per-type totals and the error counters for the whole input, and `tools/crosscheck.py` parses the same bytes with [itchfeed](https://github.com/bbalouki/itch) 1.6.4 and compares every field. Not run on the real file yet.
 
 ```
 python3 -m venv .venv
