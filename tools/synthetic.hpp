@@ -43,6 +43,13 @@ private:
     std::uint64_t state_;
 };
 
+// What the stream builder counted while it built. An independent count to hold the census against.
+struct Facts {
+    std::uint64_t peak_live = 0;
+    std::uint64_t final_live = 0;
+    std::vector<std::uint32_t> peak_live_by_locate;  // index is the locate
+};
+
 struct Options {
     std::uint64_t seed = 1;
     std::uint64_t churn = 1'000'000;  // book messages between the open and the close
@@ -88,7 +95,15 @@ inline std::array<char, 8> stock_name(std::uint16_t locate) {
 class Day {
 public:
     explicit Day(const Options& options)
-        : options_(options), rng_(options.seed), base_price_(options.symbols + 1u) {}
+        : options_(options),
+          rng_(options.seed),
+          base_price_(options.symbols + 1u),
+          live_by_locate_(options.symbols + 1u),
+          peak_by_locate_(options.symbols + 1u) {}
+
+    Facts facts() const {
+        return {peak_live_, live_.size(), peak_by_locate_};
+    }
 
     std::vector<std::byte> build() {
         out_.reserve(static_cast<std::size_t>(options_.churn) * 36 + 4096);
@@ -151,6 +166,7 @@ private:
 
     void kill_if_empty(std::size_t index) {
         if (live_[index].shares == 0) {
+            --live_by_locate_[live_[index].locate];
             live_[index] = live_.back();
             live_.pop_back();
         }
@@ -173,6 +189,9 @@ private:
             put(a);
         }
         live_.push_back(order);
+        peak_live_ = std::max<std::uint64_t>(peak_live_, live_.size());
+        std::uint32_t& here = live_by_locate_[order.locate];
+        peak_by_locate_[order.locate] = std::max(peak_by_locate_[order.locate], ++here);
     }
 
     void execute(std::size_t index) {
@@ -233,6 +252,9 @@ private:
     Rng rng_;
     std::vector<std::uint32_t> base_price_;
     std::vector<Live> live_;
+    std::vector<std::uint32_t> live_by_locate_;
+    std::vector<std::uint32_t> peak_by_locate_;
+    std::uint64_t peak_live_ = 0;
     std::vector<std::byte> out_;
     std::uint64_t timestamp_ = 0;
     std::uint64_t reference_ = 0;
@@ -242,8 +264,11 @@ private:
 }  // namespace detail
 
 // The whole file in memory: BinaryFILE frames and the zero length marker at the end.
-inline std::vector<std::byte> make_stream(const Options& options) {
-    return detail::Day(options).build();
+inline std::vector<std::byte> make_stream(const Options& options, Facts* facts = nullptr) {
+    detail::Day day(options);
+    std::vector<std::byte> stream = day.build();
+    if (facts != nullptr) *facts = day.facts();
+    return stream;
 }
 
 struct Violations {

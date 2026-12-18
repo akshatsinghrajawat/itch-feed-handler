@@ -39,6 +39,12 @@ target_link_libraries(dump_messages PRIVATE itch itch_options)
 add_executable(gen_synthetic tools/gen_synthetic.cpp)
 target_link_libraries(gen_synthetic PRIVATE itch itch_options)
 
+add_executable(replay tools/replay.cpp)
+target_link_libraries(replay PRIVATE itch itch_options)
+
+add_executable(census tools/census.cpp)
+target_link_libraries(census PRIVATE itch itch_options)
+
 if(ITCH_FUZZ)
   add_executable(fuzz_decode fuzz/fuzz_decode.cpp)
   target_include_directories(fuzz_decode PRIVATE tests)

@@ -8,6 +8,8 @@ The BinaryFILE framing, the big-endian readers and the decoders for all 23 messa
 
 There is an encoder for 13 of the types, and `gen_synthetic` writes a seeded day of book churn (adds, executions, cancels, deletes, replaces) and replays it to check that it follows its own rules. The round trip tests only show that the encoder and the decoder agree with each other. If I read an offset wrong in the spec, both are wrong in the same way and the tests still pass. Real bytes are what settle that, and I haven't got there yet.
 
+`replay` and `census` read a day in pieces from a file or from standard input, so a `zcat` pipe works and the day never has to exist uncompressed. `replay` only decodes and counts. `census` also keeps a live order table, price levels and every reference and execution number, and writes how many of each message there were, the peak live orders and levels per symbol, and a count for each odd thing the feed does. It isn't a book. Neither has run on the real file, so I don't know yet how much memory a full day needs.
+
 I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
 
 ## The plan
@@ -51,6 +53,14 @@ The synthetic stream, for example 1 million book messages from seed 1. It prints
 ```
 ./build/gen_synthetic 1 1000000 /tmp/day.bin
 ./build/dump_messages < /tmp/day.bin
+./build/replay < /tmp/day.bin
+./build/census /tmp/day-census /tmp/day.bin
+```
+
+`census` writes `/tmp/day-census.txt` and `/tmp/day-census.csv`. For a real day, stream it:
+
+```
+zcat <file>.gz | ./build/census out/census-2019-12-30
 ```
 
 The fuzzer needs Clang and its runtime:

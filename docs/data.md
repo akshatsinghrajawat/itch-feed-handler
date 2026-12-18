@@ -18,6 +18,13 @@ python3 -m venv .venv
 zcat data/prefix-1g.gz | ./build/dump_messages | .venv/bin/python tools/crosscheck.py
 ```
 
+**Replay and census.** `tools/replay` reads a file or standard input to the end marker and prints the per-type totals, the decoder's error counters, run time and peak memory. `tools/census` does the same and also writes a summary and a CSV with one row per stock locate: peak live orders and price levels, price range, whether the symbol had an R message, and a count for every anomaly I can check without a book. `crossed_in_market_hours` and `head_of_queue_miss` wait for the reference book. Neither tool has run on the real file. Memory for a full day is not measured: the census keeps every reference number it has seen and every execution's match number, so that is what I expect to be big. If it doesn't fit, I'll find out from the peak memory line.
+
+```
+zcat <file>.gz | /usr/bin/time -v ./build/replay
+zcat <file>.gz | /usr/bin/time -v ./build/census out/census-2019-12-30
+```
+
 ## Commands
 
 ```
