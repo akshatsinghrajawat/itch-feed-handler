@@ -6,6 +6,8 @@ I'm writing a decoder for Nasdaq's TotalView-ITCH 5.0 feed in C++, and on top of
 
 The BinaryFILE framing, the big-endian readers and the decoders for all 23 message types work and are tested on hand-made bytes. Unknown types and wrong lengths are counted and skipped. A libFuzzer target runs over framing and decoding for ten minutes on every push; that shows it holds up against bad input, not that the values it reads are right. I haven't run any of it on the real file. The work is split into milestones M0 to M9 and every commit subject starts with its milestone, so the history shows the order I did things in.
 
+There is an encoder for 13 of the types, and `gen_synthetic` writes a seeded day of book churn (adds, executions, cancels, deletes, replaces) and replays it to check that it follows its own rules. The round trip tests only show that the encoder and the decoder agree with each other. If I read an offset wrong in the spec, both are wrong in the same way and the tests still pass. Real bytes are what settle that, and I haven't got there yet.
+
 I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
 
 ## The plan
@@ -43,6 +45,13 @@ ctest --test-dir build --output-on-failure
 ```
 
 For the sanitizer build add `-DCMAKE_BUILD_TYPE=Debug -DITCH_SANITIZE=ON` to the first command.
+
+The synthetic stream, for example 1 million book messages from seed 1. It prints a hash and the violations the replay found, and exits with 1 if there are any:
+
+```
+./build/gen_synthetic 1 1000000 /tmp/day.bin
+./build/dump_messages < /tmp/day.bin
+```
 
 The fuzzer needs Clang and its runtime:
 

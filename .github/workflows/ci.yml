@@ -30,6 +30,8 @@ jobs:
         run: cmake --build build -j
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Synthetic streams, ten seeds of a million messages
+        run: for seed in 1 2 3 4 5 6 7 8 9 10; do ./build/gen_synthetic $seed 1000000 /dev/null; done
 
   fuzz:
     runs-on: ubuntu-24.04

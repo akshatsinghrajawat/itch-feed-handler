@@ -1,6 +1,8 @@
 foreach(name smoke_test bytes_test framing_test decode_book_test decode_admin_test
-             decode_trade_test dispatch_test malformed_test)
+             decode_trade_test dispatch_test malformed_test encode_test synthetic_test)
   add_executable(${name} ${name}.cpp)
   target_link_libraries(${name} PRIVATE itch itch_options)
   add_test(NAME ${name} COMMAND ${name})
 endforeach()
+target_include_directories(encode_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
+target_include_directories(synthetic_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)

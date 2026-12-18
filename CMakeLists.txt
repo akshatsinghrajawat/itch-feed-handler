@@ -36,6 +36,9 @@ target_include_directories(itch INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_executable(dump_messages tools/dump_messages.cpp)
 target_link_libraries(dump_messages PRIVATE itch itch_options)
 
+add_executable(gen_synthetic tools/gen_synthetic.cpp)
+target_link_libraries(gen_synthetic PRIVATE itch itch_options)
+
 if(ITCH_FUZZ)
   add_executable(fuzz_decode fuzz/fuzz_decode.cpp)
   target_include_directories(fuzz_decode PRIVATE tests)

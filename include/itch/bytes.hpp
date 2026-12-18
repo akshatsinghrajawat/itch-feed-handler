@@ -35,4 +35,31 @@ std::array<char, N> load_alpha(const std::byte* p) noexcept {
     return out;
 }
 
+// The writers for encode(). The caller keeps a timestamp under 2^48, store_be48 drops the rest.
+
+inline void store_be16(std::byte* p, std::uint16_t v) noexcept {
+    p[0] = static_cast<std::byte>(v >> 8);
+    p[1] = static_cast<std::byte>(v & 0xFF);
+}
+
+inline void store_be32(std::byte* p, std::uint32_t v) noexcept {
+    store_be16(p, static_cast<std::uint16_t>(v >> 16));
+    store_be16(p + 2, static_cast<std::uint16_t>(v & 0xFFFF));
+}
+
+inline void store_be48(std::byte* p, std::uint64_t v) noexcept {
+    store_be16(p, static_cast<std::uint16_t>((v >> 32) & 0xFFFF));
+    store_be32(p + 2, static_cast<std::uint32_t>(v & 0xFFFFFFFF));
+}
+
+inline void store_be64(std::byte* p, std::uint64_t v) noexcept {
+    store_be32(p, static_cast<std::uint32_t>(v >> 32));
+    store_be32(p + 4, static_cast<std::uint32_t>(v & 0xFFFFFFFF));
+}
+
+template <std::size_t N>
+void store_alpha(std::byte* p, const std::array<char, N>& in) noexcept {
+    std::memcpy(p, in.data(), N);
+}
+
 }  // namespace itch
