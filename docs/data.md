@@ -4,7 +4,7 @@ What I know about the sample file. Where it says "not checked", I haven't checke
 
 **The file.** The day is 30 December 2019. Another project lists the day files under `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/`, but I haven't opened that listing myself, so the download location, the file name and the SHA-256 are all not recorded yet. It should be around 3.5 GB compressed, going by that project, and I haven't measured it. The uncompressed size is not measured either. The same project reports 268,744,780 messages for the day. I'll compare that with my own count after M3.
 
-**Terms of use.** Not read yet. The only notice I've come across is from 2008 and says the files are for internal testing. Until I've read the current terms, no exchange data goes in this repo and I won't publish per-symbol results.
+**Terms of use.** Unresolved. I haven't found a usage notice for the sample directory. Nasdaq's website terms restrict copying, distributing and creating derivative works, and I don't know whether they cover these files. No exchange data goes in this repo and I won't publish per-symbol results.
 
 **Disk.** Not measured. I stream the file from the `.gz` and never store it uncompressed.
 
