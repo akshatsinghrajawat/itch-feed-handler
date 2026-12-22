@@ -2,7 +2,7 @@
 
 What I know about the sample file. Where it says "not checked", I haven't checked it. I'll fill these in as I go and commit each change separately.
 
-**The file.** The day is 30 December 2019. Another project lists the day files under `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/`, but I haven't opened that listing myself, so the download location, the file name and the SHA-256 are all not recorded yet. It should be around 3.5 GB compressed, going by that project, and I haven't measured it. The uncompressed size is not measured either. The same project reports 268,744,780 messages for the day. I'll compare that with my own count after M3.
+**The file.** The day is 30 December 2019, file `12302019.NASDAQ_ITCH50.gz` from `https://emi.nasdaq.com/ITCH/Nasdaq%20ITCH/`. It is 3,524,013,057 bytes compressed and 8,251,407,909 bytes uncompressed, and it passes gzip's integrity check. SHA-256 is `ef03df46a27e6bda4dead017f84c2e3979df7211f02c7868b51d53fceb99c689`. I haven't compared it with Nasdaq's MD5 file. Another project reports 268,744,780 messages for the day. I'll compare that with my own count after M3.
 
 **Terms of use.** Unresolved. I haven't found a usage notice for the sample directory. Nasdaq's website terms restrict copying, distributing and creating derivative works, and I don't know whether they cover these files. No exchange data goes in this repo and I won't publish per-symbol results.
 
