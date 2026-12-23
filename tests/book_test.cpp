@@ -217,6 +217,20 @@ void head_of_queue() {
     CHECK(r->book.stats(1).head_of_queue_hits == 1);
 }
 
+// an add can come after one with a higher reference, and it still stands ahead of it
+void queue_is_in_reference_order() {
+    Feed feed = one_symbol();
+    feed.add(1, 20, 'B', 100, 5000);
+    feed.add(1, 30, 'B', 100, 5000);
+    feed.add(1, 10, 'B', 100, 5000);  // to the front
+    feed.add(1, 25, 'B', 100, 5000);  // to the middle
+    feed.execute(1, 10, 100, 1);
+    feed.replace(1, 30, 22, 100, 5000);
+    const auto r = run(feed);
+    CHECK((queue(r->book, Side::bid) == Queue{{5000, 20, 100}, {5000, 22, 100}, {5000, 25, 100}}));
+    CHECK(r->book.anomalies().head_of_queue_miss == 0);
+}
+
 void crossed_only_counts_while_trading_in_market_hours() {
     const auto crossed = [](char state, bool open, bool closed) {
         Feed feed = one_symbol();
@@ -254,6 +268,7 @@ int main() {
     unknown_underflow_and_wrong_locate();
     directory_and_locate_rules();
     head_of_queue();
+    queue_is_in_reference_order();
     crossed_only_counts_while_trading_in_market_hours();
     std::puts("ok");
 }

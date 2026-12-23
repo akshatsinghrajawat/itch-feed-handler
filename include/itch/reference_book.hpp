@@ -224,7 +224,7 @@ private:
         std::uint32_t shares;
     };
     struct Level {
-        std::list<Order> orders;  // arrival order
+        std::list<Order> orders;  // by reference number, lowest first (ADR-017)
         std::uint64_t shares = 0;
     };
     using Levels = std::map<std::uint32_t, Level>;  // by price, so the best bid is at the back
@@ -346,11 +346,14 @@ private:
                 std::uint32_t price) {
         Symbol& s = symbol(locate);
         Level& level = s.sides[index(side)][price];
-        level.orders.push_back({reference, shares});
+        // from the back, because a new order nearly always belongs there
+        auto behind = level.orders.end();
+        while (behind != level.orders.begin() && std::prev(behind)->reference > reference) --behind;
+        const auto order = level.orders.insert(behind, {reference, shares});
         level.shares += shares;
         ++s.orders;
         s.shares += shares;
-        orders_.emplace(reference, Where{locate, side, price, std::prev(level.orders.end())});
+        orders_.emplace(reference, Where{locate, side, price, order});
     }
 
     // E, C and X. More than is left removes the order and counts the underflow.

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "build.hpp"
 #include "check.hpp"
@@ -75,6 +76,19 @@ Stream dirty_day(std::uint64_t seed) {
     return feed.done();
 }
 
+void late_add_takes_its_place() {
+    const auto book = std::make_unique<itch::FastBook<>>(itch::IgnoreChanges{}, small);
+    for (const std::uint64_t reference : {20u, 30u, 10u, 25u}) {
+        book->on(itch::AddOrder{{1, 0, 1}, reference, 'S', 100, {}, 1000});
+    }
+    std::vector<std::uint64_t> queue;
+    book->for_each_order(1, itch::Side::ask,
+                         [&](std::uint32_t, std::uint64_t reference, std::uint32_t) {
+                             queue.push_back(reference);
+                         });
+    CHECK((queue == std::vector<std::uint64_t>{10, 20, 25, 30}));
+}
+
 template <class Call>
 std::string limit_hit(Call&& call) {
     try {
@@ -128,6 +142,7 @@ int main() {
         agree(synthetic::make_stream({.seed = seed, .churn = 100'000, .symbols = 16}), 10'000);
         agree(dirty_day(seed), 500);
     }
+    late_add_takes_its_place();
     limits_are_named();
     every_order_on_its_own_level();
     std::puts("ok");

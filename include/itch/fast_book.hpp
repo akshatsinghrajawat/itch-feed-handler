@@ -377,13 +377,21 @@ private:
             levels_[it->second] = {nil, nil, 0, 0};
         }
         Level& level = levels_[it->second];
-        orders_[i] = {price, shares, level.tail, nil, it->second, locate, side};
-        if (level.tail == nil) {
+        // the queue is in reference order (ADR-017): walk back from the tail to the place
+        std::uint32_t ahead = level.tail;
+        while (ahead != nil && references_[ahead] > reference) ahead = orders_[ahead].prev;
+        const std::uint32_t behind = ahead == nil ? level.head : orders_[ahead].next;
+        orders_[i] = {price, shares, ahead, behind, it->second, locate, side};
+        if (ahead == nil) {
             level.head = i;
         } else {
-            orders_[level.tail].next = i;
+            orders_[ahead].next = i;
         }
-        level.tail = i;
+        if (behind == nil) {
+            level.tail = i;
+        } else {
+            orders_[behind].prev = i;
+        }
         ++level.orders;
         level.shares += shares;
         ++s.orders;
@@ -443,7 +451,7 @@ private:
     Pool<Order, &Order::next> orders_;
     Pool<Level, &Level::head> levels_;
     OrderTable<> table_;
-    // Beside the pool and not in the node: the book never reads it, the comparison does.
+    // Beside the pool and not in the node: only an insert and the comparison read it.
     std::vector<std::uint64_t> references_;
     std::size_t max_symbols_;
     std::vector<std::uint32_t> slots_ = std::vector<std::uint32_t>(65536, no_symbol);

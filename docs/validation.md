@@ -44,9 +44,9 @@ A wrong price or side in the book would show up here. It says nothing about shar
 
 ## Head of queue
 
-Not run. For each E: was the order first in line at its price.
+Not run. For each E: was the order first in line at its price, with the line in reference order (ADR-017).
 
-This checks arrival order against what the exchange actually did. Some executions can properly skip the front of the queue, so I don't expect every one to pass and I don't promise a figure.
+This checks the queue against what the exchange actually did. The ordering rule was taken from the sample day's executions, so a low count on that day isn't independent support for it. Another day would be.
 
 ## Outside comparison
 
