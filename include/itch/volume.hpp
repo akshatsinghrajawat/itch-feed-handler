@@ -1,0 +1,106 @@
+#pragma once
+
+#include <cstdint>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+// Executed shares per symbol, with broken trades taken back out. One pass (ADR-016).
+
+namespace itch {
+
+enum class Execution : char {
+    order = 'E',
+    printable_with_price = 'C',
+    non_printable_with_price = 'N',  // left out of volume, the later bulk print counts it
+    trade = 'P',
+    cross = 'Q',
+};
+
+struct Break {
+    std::uint64_t match_number;
+    Execution kind;
+};
+
+struct SymbolStats {
+    std::uint64_t shares = 0;
+    std::uint64_t trades = 0;
+    std::uint32_t last_price = 0;  // not wound back when a trade is broken
+    std::uint64_t head_of_queue_hits = 0;
+    std::vector<Break> breaks;
+};
+
+struct VolumeAnomalies {
+    std::uint64_t duplicate_match = 0;
+    std::uint64_t break_unknown_match = 0;
+    std::uint64_t break_matched_q = 0;
+    std::uint64_t break_matched_nonprintable_c = 0;
+    std::uint64_t break_repeat = 0;
+
+    bool operator==(const VolumeAnomalies&) const = default;
+};
+
+class Volume {
+public:
+    // price 0 means there is none to show: an E for an unknown order, or an empty cross
+    void executed(std::uint16_t locate, std::uint64_t match_number, std::uint64_t shares,
+                  std::uint32_t price, Execution kind) {
+        const Record record{shares, locate, kind};
+        const auto [it, fresh] = matches_.try_emplace(match_number, record);
+        if (!fresh) {
+            ++anomalies_.duplicate_match;
+            // a later break has to find the execution that was counted
+            if (!counted(it->second.kind) && counted(kind)) it->second = record;
+        }
+        if (!counted(kind)) return;
+        SymbolStats& s = symbols_[locate];
+        s.shares += shares;
+        ++s.trades;
+        if (price != 0) s.last_price = price;
+    }
+
+    void head_of_queue(std::uint16_t locate) { ++symbols_[locate].head_of_queue_hits; }
+
+    void broken(std::uint64_t match_number) {
+        if (!broken_.insert(match_number).second) {
+            ++anomalies_.break_repeat;
+            return;
+        }
+        const auto it = matches_.find(match_number);
+        if (it == matches_.end()) {
+            ++anomalies_.break_unknown_match;
+            return;
+        }
+        const Record& r = it->second;
+        SymbolStats& s = symbols_[r.locate];
+        s.breaks.push_back({match_number, r.kind});
+        if (r.kind == Execution::cross) ++anomalies_.break_matched_q;
+        if (!counted(r.kind)) {
+            ++anomalies_.break_matched_nonprintable_c;
+            return;
+        }
+        s.shares -= r.shares;
+        --s.trades;
+    }
+
+    const SymbolStats& stats(std::uint16_t locate) const noexcept { return symbols_[locate]; }
+    const VolumeAnomalies& anomalies() const noexcept { return anomalies_; }
+
+private:
+    struct Record {
+        std::uint64_t shares;
+        std::uint16_t locate;
+        Execution kind;
+    };
+
+    static bool counted(Execution kind) noexcept {
+        return kind != Execution::non_printable_with_price;
+    }
+
+    std::vector<SymbolStats> symbols_ = std::vector<SymbolStats>(65536);
+    std::unordered_map<std::uint64_t, Record> matches_;
+    std::unordered_set<std::uint64_t> broken_;
+    VolumeAnomalies anomalies_;
+};
+
+}  // namespace itch

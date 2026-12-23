@@ -43,11 +43,20 @@ private:
     std::uint64_t state_;
 };
 
+struct Order {
+    std::uint64_t reference;
+    std::uint32_t shares;
+    std::uint32_t price;
+    std::uint16_t locate;
+    char side;
+};
+
 // What the stream builder counted while it built. An independent count to hold the census against.
 struct Facts {
     std::uint64_t peak_live = 0;
     std::uint64_t final_live = 0;
     std::vector<std::uint32_t> peak_live_by_locate;  // index is the locate
+    std::vector<Order> open_orders;                  // still live at the end, in no useful order
 };
 
 struct Options {
@@ -73,14 +82,6 @@ constexpr std::uint32_t tick = 100;  // 0.01 in Price(4)
 constexpr std::size_t live_cap = 4096;
 constexpr std::size_t live_floor = 50;
 
-struct Live {
-    std::uint64_t reference;
-    std::uint32_t shares;
-    std::uint32_t price;
-    std::uint16_t locate;
-    char side;
-};
-
 inline std::array<char, 8> stock_name(std::uint16_t locate) {
     std::array<char, 8> name;
     name.fill(' ');
@@ -102,7 +103,7 @@ public:
           peak_by_locate_(options.symbols + 1u) {}
 
     Facts facts() const {
-        return {peak_live_, live_.size(), peak_by_locate_};
+        return {peak_live_, live_.size(), peak_by_locate_, live_};
     }
 
     std::vector<std::byte> build() {
@@ -159,7 +160,7 @@ private:
     }
 
     // 1 to remaining, and the whole order for a fraction of the calls
-    std::uint32_t take(const Live& order, std::uint32_t whole_in) {
+    std::uint32_t take(const Order& order, std::uint32_t whole_in) {
         if (order.shares == 1 || rng_.below(whole_in) == 0) return order.shares;
         return 1 + rng_.below(order.shares - 1);
     }
@@ -173,7 +174,7 @@ private:
     }
 
     void add() {
-        Live order{next_reference(),
+        Order order{next_reference(),
                    new_shares(),
                    0,
                    static_cast<std::uint16_t>(1 + rng_.below(options_.symbols)),
@@ -195,7 +196,7 @@ private:
     }
 
     void execute(std::size_t index) {
-        Live& order = live_[index];
+        Order& order = live_[index];
         const std::uint32_t shares = take(order, 2);
         const itch::Header h = header(order.locate, 0);
         if (rng_.below(100) < 40) {
@@ -211,7 +212,7 @@ private:
     }
 
     void cancel(std::size_t index) {
-        Live& order = live_[index];
+        Order& order = live_[index];
         const std::uint32_t shares = take(order, 3);
         put(itch::OrderCancel{header(order.locate, 0), order.reference, shares});
         order.shares -= shares;
@@ -225,8 +226,8 @@ private:
     }
 
     void replace(std::size_t index) {
-        Live& order = live_[index];
-        const Live next{next_reference(), new_shares(), price_for(order.locate, order.side),
+        Order& order = live_[index];
+        const Order next{next_reference(), new_shares(), price_for(order.locate, order.side),
                         order.locate, order.side};
         put(itch::OrderReplace{header(order.locate, 0), order.reference, next.reference,
                                next.shares, next.price});
@@ -251,7 +252,7 @@ private:
     Options options_;
     Rng rng_;
     std::vector<std::uint32_t> base_price_;
-    std::vector<Live> live_;
+    std::vector<Order> live_;
     std::vector<std::uint32_t> live_by_locate_;
     std::vector<std::uint32_t> peak_by_locate_;
     std::uint64_t peak_live_ = 0;

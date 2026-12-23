@@ -311,7 +311,11 @@ private:
     }
 
     void record_match(std::uint64_t number, char kind) {
-        if (!matches_.try_emplace(number, kind).second) ++anomalies.duplicate_match;
+        const auto [it, fresh] = matches_.try_emplace(number, kind);
+        if (fresh) return;
+        ++anomalies.duplicate_match;
+        // a later break has to find the execution that was counted (ADR-016)
+        if (it->second == 'N') it->second = kind;
     }
 
     void insert_live(std::uint64_t reference, const Order& order) {
