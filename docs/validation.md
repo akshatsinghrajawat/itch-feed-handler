@@ -19,6 +19,17 @@ zcat <file>.gz | ./build/validate out/day --symbols <A>,<B>,<C>
 
 Run on the first 1 GiB of the compressed file, no differences. The command is in `docs/data.md`. It says nothing about the book.
 
+## Fast book against the reference book
+
+```
+./build/compare --synthetic 10 10000000
+zcat <file>.gz | ./build/compare
+```
+
+The first has run: ten seeds of ten million book messages, no difference. The second, the real day, is not run.
+
+It compares the best bid and ask, order count, total shares and the callback after every message, and every order in queue order every million messages. It shows the fast book does what the plain one does. It says nothing about whether either has read the spec correctly. The synthetic stream keeps only a few thousand orders live, far fewer than the real day.
+
 ## Anomaly counts
 
 Not run.

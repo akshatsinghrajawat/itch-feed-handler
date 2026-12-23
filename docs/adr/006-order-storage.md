@@ -1,0 +1,13 @@
+# ADR-006: Where orders live
+
+2026-12-23
+
+Orders sit in one pool allocated at startup. A node is 24 bytes: price, shares, previous, next and level as 32 bit indices, the stock locate and the side. The free list runs through the nodes. Each price level holds the head and tail of its queue, so arrival order is kept and removing from the middle costs the same as from the front.
+
+The reference number isn't in the node. The book never needs it once it has found the order. The comparison with the reference book does, so it is kept in a second array beside the pool.
+
+Keeping only a share total per level would be smaller and faster, and would lose who is first in line.
+
+Debug builds keep a live flag per node and assert on an index that outlived it. A generation number in the handle would need the table and the links to carry it too, so I didn't add one. Release checks nothing.
+
+The MPID isn't stored, since the book never uses it. To be revisited once I have measured the fast book.

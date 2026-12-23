@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <memory_resource>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -27,7 +29,7 @@ struct SymbolStats {
     std::uint64_t trades = 0;
     std::uint32_t last_price = 0;  // not wound back when a trade is broken
     std::uint64_t head_of_queue_hits = 0;
-    std::vector<Break> breaks;
+    std::pmr::vector<Break> breaks;
 };
 
 struct VolumeAnomalies {
@@ -51,6 +53,21 @@ struct VolumeAnomalies {
 
 class Volume {
 public:
+    // Everything that grows during a day comes from `memory`. With expected_matches the hash
+    // tables are sized now and don't rehash later.
+    explicit Volume(std::pmr::memory_resource* memory = std::pmr::get_default_resource(),
+                    std::size_t expected_matches = 0)
+        : matches_(memory), broken_(memory) {
+        symbols_.reserve(65536);
+        for (int i = 0; i < 65536; ++i) {
+            symbols_.push_back(SymbolStats{.breaks = std::pmr::vector<Break>(memory)});
+        }
+        if (expected_matches != 0) {
+            matches_.reserve(expected_matches);
+            broken_.reserve(1024);
+        }
+    }
+
     // price 0 means there is none to show: an E for an unknown order, or an empty cross
     void executed(std::uint16_t locate, std::uint64_t match_number, std::uint64_t shares,
                   std::uint32_t price, Execution kind) {
@@ -106,9 +123,9 @@ private:
         return kind != Execution::non_printable_with_price;
     }
 
-    std::vector<SymbolStats> symbols_ = std::vector<SymbolStats>(65536);
-    std::unordered_map<std::uint64_t, Record> matches_;
-    std::unordered_set<std::uint64_t> broken_;
+    std::vector<SymbolStats> symbols_;
+    std::pmr::unordered_map<std::uint64_t, Record> matches_;
+    std::pmr::unordered_set<std::uint64_t> broken_;
     VolumeAnomalies anomalies_;
 };
 

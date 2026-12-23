@@ -7,9 +7,11 @@
 #include <span>
 
 #include "differential.hpp"
+#include "allocation_count.hpp"
 #include "histogram.hpp"
 #include "itch/counters.hpp"
 #include "itch/decode.hpp"
+#include "itch/fast_book.hpp"
 #include "itch/framing.hpp"
 #include "itch/reference_book.hpp"
 #include "timing.hpp"
@@ -59,8 +61,9 @@ struct DecodeOnly {
     std::uint64_t unknown_references() const noexcept { return 0; }
 };
 
+template <class Book>
 struct BookBuild {
-    itch::ReferenceBook<> book;
+    Book book;
 
     template <class Message>
     void on(const Message& m) {
@@ -72,11 +75,15 @@ struct BookBuild {
     std::uint64_t unknown_references() const noexcept { return book.anomalies().unknown_reference; }
 };
 
+using PlainBuild = BookBuild<itch::ReferenceBook<>>;
+using FastBuild = BookBuild<itch::FastBook<>>;
+
 struct Round {
     std::uint64_t messages = 0;
     std::uint64_t ticks = 0;
     std::uint64_t checksum = 0;
     std::uint64_t unknown_in_window = 0;
+    std::uint64_t allocations = 0;  // inside the window, if the program counts them
 };
 
 // Fresh state, built from the prefix outside the clock.
@@ -95,9 +102,11 @@ Round throughput(std::span<const std::byte> prefix, std::span<const std::byte> w
     const auto state = prepare<State>(prefix, counters);
     const std::uint64_t unknown = state->unknown_references();
     Round round;
+    const std::uint64_t allocated = allocation_count();
     const std::uint64_t from = start_ticks();
     round.messages = each_message(window, [&](auto m) { itch::dispatch(m, *state, counters); });
     round.ticks = stop_ticks() - from;
+    round.allocations = allocation_count() - allocated;
     round.checksum = state->checksum();
     round.unknown_in_window = state->unknown_references() - unknown;
     return round;

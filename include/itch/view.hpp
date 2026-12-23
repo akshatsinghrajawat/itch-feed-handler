@@ -18,6 +18,10 @@ struct Bbo {
     bool operator==(const Bbo&) const = default;
 };
 
+struct IgnoreChanges {
+    void operator()(std::uint16_t, const Bbo&) const noexcept {}
+};
+
 // The names match the census, so the two can be held against each other. The match and break
 // counters are in volume.hpp.
 struct BookAnomalies {

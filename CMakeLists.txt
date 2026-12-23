@@ -48,6 +48,9 @@ target_link_libraries(census PRIVATE itch itch_options)
 add_executable(validate tools/validate.cpp)
 target_link_libraries(validate PRIVATE itch itch_options)
 
+add_executable(compare tools/compare.cpp)
+target_link_libraries(compare PRIVATE itch itch_options)
+
 set(ITCH_BENCH_FLAGS -O3 -march=native -fno-plt)
 add_executable(bench bench/bench.cpp)
 target_include_directories(bench PRIVATE tools)

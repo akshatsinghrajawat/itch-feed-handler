@@ -21,10 +21,6 @@
 
 namespace itch {
 
-struct IgnoreChanges {
-    void operator()(std::uint16_t, const Bbo&) const noexcept {}
-};
-
 // OnChange is called with the locate and its new Bbo, at most once per message.
 template <class OnChange = IgnoreChanges>
 class ReferenceBook {

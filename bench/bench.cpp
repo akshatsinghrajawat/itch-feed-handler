@@ -1,6 +1,6 @@
 // bench <w1|w2|w3|w4> --cpu N [--prefix file --window file] [--locate N] [--rounds N] [--out file]
 // w1 decodes the window, w2 also builds every book, w3 does w2 for the one symbol at --locate,
-// w4 is w2 on the synthetic stream and needs no files. prefix and window come from cut_window.
+// w4 is w2 on the synthetic stream and needs no files. --book picks plain (default) or fast. prefix and window come from cut_window.
 // Exits with 1 if a round's checksum is wrong or the window met an unknown order.
 
 #include <algorithm>
@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "allocation_hooks.hpp"
 #include "environment.hpp"
 #include "stream.hpp"
 #include "synthetic.hpp"
@@ -27,6 +28,7 @@ struct Arguments {
     std::string prefix;
     std::string window;
     std::string out;
+    std::string book = "plain";
     int cpu = -1;
     int locate = -1;
     int rounds = 3;
@@ -35,7 +37,7 @@ struct Arguments {
 int usage() {
     std::fprintf(stderr,
                  "usage: bench <w1|w2|w3|w4> --cpu N [--prefix file --window file] [--locate N]\n"
-                 "             [--rounds N] [--out file]\n");
+                 "             [--book plain|fast] [--rounds N] [--out file]\n");
     return 2;
 }
 
@@ -54,6 +56,7 @@ bool parse(int argc, char** argv, Arguments& a) {
         if (key == "--prefix") a.prefix = value;
         else if (key == "--window") a.window = value;
         else if (key == "--out") a.out = value;
+        else if (key == "--book") a.book = value;
         else if (key == "--cpu") { if (!number(value, a.cpu)) return false; }
         else if (key == "--locate") { if (!number(value, a.locate)) return false; }
         else if (key == "--rounds") { if (!number(value, a.rounds)) return false; }
@@ -61,6 +64,7 @@ bool parse(int argc, char** argv, Arguments& a) {
     }
     const bool files = !a.prefix.empty() && !a.window.empty();
     if (a.cpu < 0 || a.rounds < 1) return false;
+    if (a.book != "plain" && a.book != "fast") return false;
     if (a.workload == "w4") return !files;
     if (a.workload == "w3") return files && a.locate > 0 && a.locate <= 0xFFFF;
     return files && (a.workload == "w1" || a.workload == "w2");
@@ -110,6 +114,7 @@ int measure(const Arguments& a, const Frames& prefix, const Frames& window, std:
     const std::uint64_t checksum = expected->checksum();
 
     bool good = true;
+    std::uint64_t allocations = 0;
     const auto check = [&](const bench::Round& r) {
         good = good && r.checksum == checksum && r.messages == outcome.frames &&
                r.unknown_in_window == 0;
@@ -124,6 +129,7 @@ int measure(const Arguments& a, const Frames& prefix, const Frames& window, std:
     for (int i = 1; i <= a.rounds; ++i) {
         const bench::Round r = bench::throughput<State>(prefix, window);
         check(r);
+        allocations += r.allocations;
         const double ns = static_cast<double>(r.ticks) / rate / static_cast<double>(r.messages);
         slowest = std::max(slowest, ns);
         fastest = i == 1 ? ns : std::min(fastest, ns);
@@ -158,6 +164,7 @@ int measure(const Arguments& a, const Frames& prefix, const Frames& window, std:
     report += "mean_fenced_ns: " + fixed(fenced) + '\n';
     report += std::string("fenced_mean_not_below_throughput_cost: ") +
               (fenced >= fastest ? "yes" : "no") + '\n';
+    report += "allocations_in_window: " + std::to_string(allocations) + '\n';
     report += "peak_rss_mib: " + std::to_string(stream::peak_rss_kib() / 1024) + '\n';
     report += std::string("checksums_match: ") + (good ? "yes" : "no") + '\n';
 
@@ -185,7 +192,9 @@ int main(int argc, char** argv) {
 
     Frames prefix;
     Frames window;
-    std::string report = "workload: " + a.workload + '\n' + bench::environment(a.cpu);
+    std::string report = "workload: " + a.workload + '\n' +
+                         (a.workload == "w1" ? "" : "book: " + a.book + '\n') +
+                         bench::environment(a.cpu);
     if (a.workload == "w4") {
         synthetic_day(prefix, window);
         report += "input: synthetic seed 1, 20000000 book messages, 1000 symbols\n";
@@ -209,5 +218,6 @@ int main(int argc, char** argv) {
     }
 
     if (a.workload == "w1") return measure<bench::DecodeOnly>(a, prefix, window, report);
-    return measure<bench::BookBuild>(a, prefix, window, report);
+    if (a.book == "fast") return measure<bench::FastBuild>(a, prefix, window, report);
+    return measure<bench::PlainBuild>(a, prefix, window, report);
 }

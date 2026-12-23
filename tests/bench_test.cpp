@@ -96,34 +96,37 @@ void runs_agree_with_the_reference_run() {
     const Parts p = split(day, {.start = 34'200ull * 1'000'000'000 + 10'000'000});
     CHECK(p.result.prefix_messages > 1000 && p.result.window_messages > 1000);
 
-    const bench::Round r = bench::throughput<bench::BookBuild>(p.prefix, p.window);
+    const bench::Round r = bench::throughput<bench::PlainBuild>(p.prefix, p.window);
     CHECK(r.messages == p.result.window_messages && r.unknown_in_window == 0 && r.ticks > 0);
 
     // without the prefix the window meets orders it never saw
-    const bench::Round bare = bench::throughput<bench::BookBuild>({}, p.window);
+    const bench::Round bare = bench::throughput<bench::PlainBuild>({}, p.window);
     CHECK(bare.unknown_in_window > 0);
 
     // the same state as one pass over the whole day, up to where the cut stopped
-    bench::BookBuild whole;
+    bench::PlainBuild whole;
     itch::Counters counters;
     stream::MemorySource source(day, day.size());
     stream::replay(source, whole, counters);
     CHECK(r.checksum == whole.checksum());
 
     // a timed loop that did nothing would leave the book as the prefix built it
-    CHECK(bench::throughput<bench::BookBuild>(p.prefix, {}).checksum != r.checksum);
+    CHECK(bench::throughput<bench::PlainBuild>(p.prefix, {}).checksum != r.checksum);
 
     // a loop that stops one message early is caught
     Stream shorter = p.window;
     shorter.resize(shorter.size() * 9 / 10);
-    CHECK(bench::throughput<bench::BookBuild>(p.prefix, shorter).checksum != r.checksum);
+    CHECK(bench::throughput<bench::PlainBuild>(p.prefix, shorter).checksum != r.checksum);
 
     const auto by_type = std::make_unique<bench::ByType>();
-    const bench::Round timed = bench::latency<bench::BookBuild>(p.prefix, p.window, *by_type);
+    const bench::Round timed = bench::latency<bench::PlainBuild>(p.prefix, p.window, *by_type);
     CHECK(timed.checksum == r.checksum);
     std::uint64_t samples = 0;
     for (const auto& h : *by_type) samples += h.count();
     CHECK(samples == r.messages);
+
+    const bench::Round fast = bench::throughput<bench::FastBuild>(p.prefix, p.window);
+    CHECK(fast.checksum == r.checksum && fast.messages == r.messages);
 
     const bench::Round decode = bench::throughput<bench::DecodeOnly>(p.prefix, p.window);
     CHECK(decode.checksum != 0 && decode.messages == r.messages);
