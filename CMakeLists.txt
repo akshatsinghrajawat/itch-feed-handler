@@ -48,6 +48,18 @@ target_link_libraries(census PRIVATE itch itch_options)
 add_executable(validate tools/validate.cpp)
 target_link_libraries(validate PRIVATE itch itch_options)
 
+set(ITCH_BENCH_FLAGS -O3 -march=native -fno-plt)
+add_executable(bench bench/bench.cpp)
+target_include_directories(bench PRIVATE tools)
+target_compile_options(bench PRIVATE ${ITCH_BENCH_FLAGS})
+list(JOIN ITCH_BENCH_FLAGS " " bench_flags)
+target_compile_definitions(bench PRIVATE ITCH_BENCH_FLAGS="${bench_flags}")
+target_link_libraries(bench PRIVATE itch itch_options)
+
+add_executable(cut_window bench/cut_window.cpp)
+target_include_directories(cut_window PRIVATE tools)
+target_link_libraries(cut_window PRIVATE itch itch_options)
+
 if(ITCH_FUZZ)
   add_executable(fuzz_decode fuzz/fuzz_decode.cpp)
   target_include_directories(fuzz_decode PRIVATE tests)

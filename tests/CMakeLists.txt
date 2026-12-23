@@ -1,7 +1,8 @@
 foreach(name smoke_test bytes_test framing_test decode_book_test decode_admin_test
              decode_trade_test dispatch_test malformed_test encode_test synthetic_test stream_test census_test
              book_test volume_test differential_test
-             validate_test)
+             validate_test
+             bench_test)
   add_executable(${name} ${name}.cpp)
   target_link_libraries(${name} PRIVATE itch itch_options)
   add_test(NAME ${name} COMMAND ${name})
@@ -14,3 +15,4 @@ target_include_directories(book_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
 target_include_directories(volume_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
 target_include_directories(differential_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
 target_include_directories(validate_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
+target_include_directories(bench_test PRIVATE ${PROJECT_SOURCE_DIR}/tools ${PROJECT_SOURCE_DIR}/bench)

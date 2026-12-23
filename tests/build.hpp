@@ -19,8 +19,7 @@ void append(Stream& out, const Message& m) {
 }
 
 inline void end_marker(Stream& out) {
-    out.push_back(std::byte{0});
-    out.push_back(std::byte{0});
+    out.resize(out.size() + 2);  // two zero bytes
 }
 
 class Feed {

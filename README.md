@@ -32,7 +32,7 @@ I'm using Nasdaq's sample file for 30 December 2019, about 3.5 GB compressed. I 
 
 ## Numbers
 
-There aren't any yet. When there are, the main figure will be throughput over a full day. This project reads a file, so I won't call anything tick-to-trade or wire-to-book latency.
+There aren't any yet. The benchmark is written and `docs/benchmark-methodology.md` says how it runs, but I haven't run it on a pinned core. The main figure will be throughput. This project reads a file, so I won't call anything tick-to-trade or wire-to-book latency.
 
 ## What could be wrong
 
