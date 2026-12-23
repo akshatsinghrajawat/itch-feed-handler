@@ -45,6 +45,9 @@ target_link_libraries(replay PRIVATE itch itch_options)
 add_executable(census tools/census.cpp)
 target_link_libraries(census PRIVATE itch itch_options)
 
+add_executable(validate tools/validate.cpp)
+target_link_libraries(validate PRIVATE itch itch_options)
+
 if(ITCH_FUZZ)
   add_executable(fuzz_decode fuzz/fuzz_decode.cpp)
   target_include_directories(fuzz_decode PRIVATE tests)

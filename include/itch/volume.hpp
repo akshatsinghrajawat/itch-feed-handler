@@ -38,6 +38,15 @@ struct VolumeAnomalies {
     std::uint64_t break_repeat = 0;
 
     bool operator==(const VolumeAnomalies&) const = default;
+
+    template <class Visitor>
+    void visit(Visitor&& f) const {
+        f("duplicate_match", duplicate_match);
+        f("break_unknown_match", break_unknown_match);
+        f("break_matched_q", break_matched_q);
+        f("break_matched_nonprintable_c", break_matched_nonprintable_c);
+        f("break_repeat", break_repeat);
+    }
 };
 
 class Volume {

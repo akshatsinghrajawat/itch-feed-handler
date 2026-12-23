@@ -7,6 +7,7 @@
 #include <iterator>
 #include <list>
 #include <map>
+#include <optional>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -161,6 +162,15 @@ public:
         return out;
     }
 
+    // false for a reference that isn't live
+    bool first_in_line(std::uint64_t reference) const {
+        const auto it = orders_.find(reference);
+        if (it == orders_.end()) return false;
+        const Where& w = it->second;
+        const Level& level = find_symbol(w.locate)->sides[index(w.side)].find(w.price)->second;
+        return level.orders.begin() == w.order;
+    }
+
     // Best level first: f(price, shares, orders) for at most `depth` levels.
     template <class Visitor>
     void levels(std::uint16_t locate, Side side, std::size_t depth, Visitor&& f) const {
@@ -192,6 +202,18 @@ public:
     }
 
     std::size_t live_orders() const noexcept { return orders_.size(); }
+
+    struct Resting {
+        std::uint16_t locate;
+        Side side;
+        std::uint32_t price;
+    };
+
+    std::optional<Resting> resting(std::uint64_t reference) const {
+        const auto it = orders_.find(reference);
+        if (it == orders_.end()) return std::nullopt;
+        return Resting{it->second.locate, it->second.side, it->second.price};
+    }
 
     // the locate whose orders the last message changed, or `nothing`
     std::uint32_t touched() const noexcept { return touched_; }

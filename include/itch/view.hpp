@@ -40,6 +40,25 @@ struct BookAnomalies {
     std::uint64_t head_of_queue_miss = 0;
 
     bool operator==(const BookAnomalies&) const = default;
+
+    template <class Visitor>
+    void visit(Visitor&& f) const {
+        f("book_msg_unknown_locate", book_msg_unknown_locate);
+        f("r_after_book_msg", r_after_book_msg);
+        f("locate_zero_book_msg", locate_zero_book_msg);
+        f("duplicate_live_reference", duplicate_live_reference);
+        f("unknown_reference", unknown_reference);
+        f("share_underflow", share_underflow);
+        f("replace_same_ref", replace_same_ref);
+        f("replace_zero_shares", replace_zero_shares);
+        f("locate_mismatch", locate_mismatch);
+        f("zero_reference", zero_reference);
+        f("add_zero_shares", add_zero_shares);
+        f("bad_side", bad_side);
+        f("bad_printable", bad_printable);
+        f("crossed_in_market_hours", crossed_in_market_hours);
+        f("head_of_queue_miss", head_of_queue_miss);
+    }
 };
 
 }  // namespace itch
