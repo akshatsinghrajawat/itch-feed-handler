@@ -26,7 +26,7 @@ Run on the first 1 GiB of the compressed file, no differences. The command is in
 zcat <file>.gz | ./build/compare
 ```
 
-Ten synthetic seeds of ten million book messages each show no difference. Neither does the whole sample day, 268744780 messages, with a peak of 2045 MiB.
+Ten synthetic seeds of ten million book messages each show no difference. Neither does the whole sample day, 268744780 messages, with a peak of 2020 MiB.
 
 It compares the best bid and ask, order count, total shares and the callback after every message, and every order in queue order every million messages. It shows the fast book does what the plain one does. It says nothing about whether either has read the spec correctly. The synthetic stream keeps only a few thousand orders live, far fewer than the real day.
 
@@ -66,6 +66,15 @@ This checks the queue against what the exchange actually did. The ordering rule 
 
 ## Outside comparison
 
-Not done. I have neither vendor data nor another builder's output for this day yet.
+Against [itch-book](https://github.com/groovg/itch-book) 0.2.1, a parser and book written by someone else, on AAPL, MSFT and SPY. It exports the book in LOBSTER's format, and `tools/compare_top10.py` holds ten levels of my minute snapshots against it.
 
-It is the only check here on share counts at each level that doesn't rest on my own code.
+```
+pip install "itch-book[cli]==0.2.1"
+itch2parquet lobster <file>.gz out/itchbook --symbols AAPL,MSFT,SPY --levels 10
+zcat <file>.gz | ./build/validate out/day-ref --symbols AAPL,MSFT,SPY
+python3 tools/compare_top10.py out/day-ref-top10.csv out/itchbook
+```
+
+390 snapshots compared for each symbol, with no difference in any price or share count at any of the ten levels. The snapshot at 9:30:00 comes before the export's first row and is left out.
+
+This is the only check here on share counts at each level that doesn't rest on my own code. It covers three busy symbols, once a minute, in regular hours. It says nothing about order within a level, about the other symbols or about another day, and both programs read the same file.
