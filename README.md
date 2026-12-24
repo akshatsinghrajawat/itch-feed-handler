@@ -14,13 +14,13 @@ The plain book is written: best bid and ask, depth, a callback when the best cha
 
 I'll rewrite this README as parts get built. Until something is built and measured, I won't say it works.
 
-## The plan
+## The two books
 
-The decoder will handle all 23 message types in the BinaryFILE format. The book builder only needs seven of them: Add, Add with MPID, Executed, Executed with Price, Cancel, Delete and Replace.
+The decoder handles all 23 message types in the BinaryFILE format. A book only needs seven of them: Add, Add with MPID, Executed, Executed with Price, Cancel, Delete and Replace.
 
-I'm writing two books. The first is a plain one, `std::map` plus `unordered_map`, and its only job is to be obviously correct. The second is the one I care about: a flat hash table for orders, a preallocated pool, and intrusive queues per price level. I'll check the fast book against the simple one on the same input, and only then measure it.
+The plain book is `std::map` plus `std::unordered_map`, and its job is to be obviously correct. The fast book is the one I care about: a flat hash table for orders, a preallocated pool and intrusive queues per price level. I check it against the plain one on the same input.
 
-When the data does something odd, like a cancel for an order I never saw, the code will count it and keep going. I want those counts in the output.
+When the data does something odd, like a cancel for an order the book never saw, the code counts it and keeps going. The counts are part of the output.
 
 ## What I'm not doing
 
@@ -36,7 +36,7 @@ There aren't any yet. The benchmark is written and `docs/benchmark-methodology.m
 
 ## What could be wrong
 
-Every check I write is written by me, so if I misread the spec, my tests will probably misread it the same way. A second parser and a comparison against an outside source will help, but they won't remove that risk. I'll write down here how far the checking actually went.
+Every check I write is written by me, so if I misread the spec, my tests will probably misread it the same way. The second parser and the outside book reduce that risk without removing it: the parser ran on the first 1 GiB of the compressed file, and the book comparison covers three symbols on one day. `docs/validation.md` says how far each check goes.
 
 ## Building
 
