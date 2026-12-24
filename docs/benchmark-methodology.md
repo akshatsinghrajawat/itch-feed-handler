@@ -9,7 +9,7 @@ No results yet. This is how I intend to get them.
 - W3: W2 for one heavy symbol, with the input filtered to it first so its book fits in cache. It shows what the algorithm costs without the memory misses. It is never the headline and never the cost of a feed handler.
 - W4: W2 on the synthetic stream, seed 1, 20 million book messages, 1000 symbols. Anyone can reproduce it without the exchange file.
 
-`--book plain` or `--book fast` picks the book for W2, W3 and W4.
+`--book plain`, `--book fast` or `--book fast-map` picks the book for W2, W3 and W4. The last two are the same fast book, with sorted arrays or `std::map` for the price levels (ADR-007).
 
 The window starts at 9:30 and ends at 16:00 or at 2 GiB, whichever comes first, so on a busy day it is the first part of the session. The pre-market isn't timed, it is mostly directory and status messages. Before every round the book is rebuilt from everything before 9:30, and a round that meets an unknown order inside the window fails.
 

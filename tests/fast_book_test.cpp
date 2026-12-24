@@ -22,9 +22,15 @@ struct SmallFast : itch::FastBook<OnChange> {
     explicit SmallFast(OnChange on_change) : itch::FastBook<OnChange>(on_change, small) {}
 };
 
-using Harness = differential::Harness<itch::ReferenceBook, SmallFast>;
+template <class OnChange>
+struct SmallMap : itch::MapFastBook<OnChange> {
+    explicit SmallMap(OnChange on_change) : itch::MapFastBook<OnChange>(on_change, small) {}
+};
 
-void agree(const Stream& input, std::uint64_t hash_every) {
+
+template <template <class> class Fast>
+void agree_with(const Stream& input, std::uint64_t hash_every) {
+    using Harness = differential::Harness<itch::ReferenceBook, Fast>;
     const auto harness = std::make_unique<Harness>(hash_every);
     stream::MemorySource source(input, 1 << 20);
     itch::Counters counters;
@@ -32,6 +38,11 @@ void agree(const Stream& input, std::uint64_t hash_every) {
     harness->finish();
     if (!harness->agreed()) std::fputs(harness->failure().c_str(), stderr);
     CHECK(harness->agreed());
+}
+
+void agree(const Stream& input, std::uint64_t hash_every) {
+    agree_with<SmallFast>(input, hash_every);
+    agree_with<SmallMap>(input, hash_every);
 }
 
 // Few references and prices, wrong locates, zero shares, trading states, market hours.

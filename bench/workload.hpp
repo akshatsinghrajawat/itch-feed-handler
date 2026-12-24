@@ -77,6 +77,7 @@ struct BookBuild {
 
 using PlainBuild = BookBuild<itch::ReferenceBook<>>;
 using FastBuild = BookBuild<itch::FastBook<>>;
+using MapFastBuild = BookBuild<itch::MapFastBook<>>;
 
 struct Round {
     std::uint64_t messages = 0;

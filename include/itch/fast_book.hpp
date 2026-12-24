@@ -3,7 +3,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <memory_resource>
 #include <new>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "itch/capacity.hpp"
+#include "itch/levels.hpp"
 #include "itch/messages.hpp"
 #include "itch/order_table.hpp"
 #include "itch/pool.hpp"
@@ -28,21 +28,17 @@ struct Capacities {
     std::size_t matches = std::size_t{1} << 24;  // executions with a match number, not measured
 };
 
-template <class OnChange = IgnoreChanges>
-class FastBook {
+template <class OnChange, class LevelIndex>
+class BasicFastBook {
 public:
     static constexpr std::uint32_t nothing = 0x10000;
 
-    explicit FastBook(OnChange on_change = {}, const Capacities& capacity = {})
+    explicit BasicFastBook(OnChange on_change = {}, const Capacities& capacity = {})
         : on_change_(std::move(on_change)),
-          level_bytes_(capacity.orders * bytes_per_level + slack),
           match_bytes_(capacity.matches * bytes_per_match + slack),
-          level_memory_(std::make_unique_for_overwrite<std::byte[]>(level_bytes_)),
           match_memory_(std::make_unique_for_overwrite<std::byte[]>(match_bytes_)),
-          level_arena_(level_memory_.get(), level_bytes_, std::pmr::null_memory_resource()),
           match_arena_(match_memory_.get(), match_bytes_, std::pmr::null_memory_resource()),
-          level_nodes_({.max_blocks_per_chunk = 4096, .largest_required_pool_block = 64},
-                       &level_arena_),
+          prices_(capacity.orders, capacity.symbols),
           orders_(capacity.orders, "order pool"),
           // a level holds at least one order, so there can't be more levels than orders
           levels_(capacity.orders, "price levels"),
@@ -53,8 +49,8 @@ public:
         symbols_.reserve(max_symbols_);
     }
 
-    FastBook(const FastBook&) = delete;
-    FastBook& operator=(const FastBook&) = delete;
+    BasicFastBook(const BasicFastBook&) = delete;
+    BasicFastBook& operator=(const BasicFastBook&) = delete;
 
     void on(const AddOrder& m) { add(m); }
     void on(const AddOrderMpid& m) { add(m.order); }
@@ -227,12 +223,10 @@ private:
         std::uint64_t shares;
     };
 
-    // by price, the best bid is at the back
-    using Index = std::pmr::map<std::uint32_t, std::uint32_t>;
+    using Index = typename LevelIndex::Index;
 
     struct Symbol {
-        explicit Symbol(std::pmr::memory_resource* memory)
-            : sides{Index(memory), Index(memory)} {}
+        explicit Symbol(LevelIndex& prices) : sides{prices.make(), prices.make()} {}
 
         std::array<Index, 2> sides;
         std::uint64_t orders = 0;
@@ -242,9 +236,7 @@ private:
         bool trading = false;
     };
 
-    // Room for a map node plus what the pool resource spends around it, and for a match record
-    // with its hash bucket.
-    static constexpr std::size_t bytes_per_level = 64;
+    // a match record with its hash bucket
     static constexpr std::size_t bytes_per_match = 56;
     static constexpr std::size_t slack = std::size_t{1} << 20;
     static constexpr std::uint32_t no_symbol = 0xFFFFFFFF;
@@ -256,7 +248,7 @@ private:
         if (slot == no_symbol) {
             if (symbols_.size() == max_symbols_) throw CapacityError("symbols");
             slot = static_cast<std::uint32_t>(symbols_.size());
-            symbols_.emplace_back(&level_nodes_);
+            symbols_.emplace_back(prices_);
         }
         return symbols_[slot];
     }
@@ -267,15 +259,13 @@ private:
 
     Bbo best(const Symbol& s) const noexcept {
         Bbo out;
-        const Index& bids = s.sides[index(Side::bid)];
-        const Index& asks = s.sides[index(Side::ask)];
-        if (!bids.empty()) {
-            out.bid_price = bids.rbegin()->first;
-            out.bid_quantity = levels_[bids.rbegin()->second].shares;
+        if (const LevelRef* bid = prices_.best(s.sides[index(Side::bid)], Side::bid)) {
+            out.bid_price = bid->price;
+            out.bid_quantity = levels_[bid->level].shares;
         }
-        if (!asks.empty()) {
-            out.ask_price = asks.begin()->first;
-            out.ask_quantity = levels_[asks.begin()->second].shares;
+        if (const LevelRef* ask = prices_.best(s.sides[index(Side::ask)], Side::ask)) {
+            out.ask_price = ask->price;
+            out.ask_quantity = levels_[ask->level].shares;
         }
         return out;
     }
@@ -284,16 +274,8 @@ private:
     void walk(std::uint16_t locate, Side side, Visitor&& f) const {
         const Symbol* s = find_symbol(locate);
         if (s == nullptr) return;
-        const Index& side_index = s->sides[index(side)];
-        if (side == Side::bid) {
-            for (auto it = side_index.rbegin(); it != side_index.rend(); ++it) {
-                if (!f(it->first, levels_[it->second])) return;
-            }
-        } else {
-            for (auto it = side_index.begin(); it != side_index.end(); ++it) {
-                if (!f(it->first, levels_[it->second])) return;
-            }
-        }
+        prices_.walk(s->sides[index(side)], side,
+                     [&](const LevelRef& e) { return f(e.price, levels_[e.level]); });
     }
 
     void count_book_message(const Header& h) {
@@ -371,17 +353,17 @@ private:
         table_.insert(reference, i);
         references_[i] = reference;
 
-        const auto [it, fresh] = s.sides[index(side)].try_emplace(price, nil);
-        if (fresh) {
-            it->second = levels_.allocate();
-            levels_[it->second] = {nil, nil, 0, 0};
+        std::uint32_t& slot = prices_.find_or_insert(s.sides[index(side)], side, price);
+        if (slot == nil) {
+            slot = levels_.allocate();
+            levels_[slot] = {nil, nil, 0, 0};
         }
-        Level& level = levels_[it->second];
+        Level& level = levels_[slot];
         // the queue is in reference order (ADR-017): walk back from the tail to the place
         std::uint32_t ahead = level.tail;
         while (ahead != nil && references_[ahead] > reference) ahead = orders_[ahead].prev;
         const std::uint32_t behind = ahead == nil ? level.head : orders_[ahead].next;
-        orders_[i] = {price, shares, ahead, behind, it->second, locate, side};
+        orders_[i] = {price, shares, ahead, behind, slot, locate, side};
         if (ahead == nil) {
             level.head = i;
         } else {
@@ -430,7 +412,7 @@ private:
         s.shares -= o.shares;
         --s.orders;
         if (--level.orders == 0) {
-            s.sides[index(o.side)].erase(o.price);
+            prices_.erase(s.sides[index(o.side)], o.side, o.price);
             levels_.release(o.level);
         }
         table_.erase(reference);
@@ -440,13 +422,10 @@ private:
     OnChange on_change_;
 
     // the memory comes before everything that lives in it
-    std::size_t level_bytes_;
     std::size_t match_bytes_;
-    std::unique_ptr<std::byte[]> level_memory_;
     std::unique_ptr<std::byte[]> match_memory_;
-    std::pmr::monotonic_buffer_resource level_arena_;
     std::pmr::monotonic_buffer_resource match_arena_;
-    std::pmr::unsynchronized_pool_resource level_nodes_;
+    LevelIndex prices_;
 
     Pool<Order, &Order::next> orders_;
     Pool<Level, &Level::head> levels_;
@@ -461,5 +440,11 @@ private:
     std::uint32_t touched_ = nothing;
     bool market_hours_ = false;
 };
+
+template <class OnChange = IgnoreChanges>
+using FastBook = BasicFastBook<OnChange, SortedLevels>;
+
+template <class OnChange = IgnoreChanges>
+using MapFastBook = BasicFastBook<OnChange, MapLevels>;
 
 }  // namespace itch

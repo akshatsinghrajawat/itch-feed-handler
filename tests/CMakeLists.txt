@@ -3,7 +3,7 @@ foreach(name smoke_test bytes_test framing_test decode_book_test decode_admin_te
              book_test volume_test differential_test
              validate_test
              bench_test
-             order_table_test allocation_test fast_book_test)
+             order_table_test levels_test allocation_test fast_book_test)
   add_executable(${name} ${name}.cpp)
   target_link_libraries(${name} PRIVATE itch itch_options)
   add_test(NAME ${name} COMMAND ${name})
@@ -20,3 +20,4 @@ target_include_directories(bench_test PRIVATE ${PROJECT_SOURCE_DIR}/tools ${PROJ
 target_include_directories(order_table_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
 target_include_directories(allocation_test PRIVATE ${PROJECT_SOURCE_DIR}/tools ${PROJECT_SOURCE_DIR}/bench)
 target_include_directories(fast_book_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)
+target_include_directories(levels_test PRIVATE ${PROJECT_SOURCE_DIR}/tools)

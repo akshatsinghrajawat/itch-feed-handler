@@ -8,6 +8,8 @@ The fast book allocates everything when it is built. Running out of anything sto
 - Symbols: 16,384.
 - Match records, for broken trades: 16,777,216. I haven't counted how many a day needs.
 
-The price index is still `std::map` (ADR-007 is open). Its nodes come from a pool resource over a buffer of fixed size, so it doesn't call operator new either. The buffer allows 64 bytes a level, and a test fills every order onto its own level to check that it lasts.
+The price levels live in one arena of 8 byte entries (ADR-007): four for every order in the capacity, and the smallest block for both sides of every symbol. A side keeps the largest block it has needed, so the demand is closer to the sum of each side's peak than to what is live at one time. When the arena is used up the run stops.
+
+The `std::map` variant takes its nodes from a pool resource over a buffer of fixed size, 64 bytes a level.
 
 The level and match buffers aren't written at startup, so the pages are only touched as they are used. That keeps the resident size down and means page faults happen during the run.

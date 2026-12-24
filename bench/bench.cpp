@@ -1,6 +1,7 @@
 // bench <w1|w2|w3|w4> --cpu N [--prefix file --window file] [--locate N] [--rounds N] [--out file]
 // w1 decodes the window, w2 also builds every book, w3 does w2 for the one symbol at --locate,
-// w4 is w2 on the synthetic stream and needs no files. --book picks plain (default) or fast. prefix and window come from cut_window.
+// w4 is w2 on the synthetic stream and needs no files. --book picks plain (default), fast, or fast-map for the
+// fast book on std::map price levels. prefix and window come from cut_window.
 // Exits with 1 if a round's checksum is wrong or the window met an unknown order.
 
 #include <algorithm>
@@ -37,7 +38,7 @@ struct Arguments {
 int usage() {
     std::fprintf(stderr,
                  "usage: bench <w1|w2|w3|w4> --cpu N [--prefix file --window file] [--locate N]\n"
-                 "             [--book plain|fast] [--rounds N] [--out file]\n");
+                 "             [--book plain|fast|fast-map] [--rounds N] [--out file]\n");
     return 2;
 }
 
@@ -64,7 +65,7 @@ bool parse(int argc, char** argv, Arguments& a) {
     }
     const bool files = !a.prefix.empty() && !a.window.empty();
     if (a.cpu < 0 || a.rounds < 1) return false;
-    if (a.book != "plain" && a.book != "fast") return false;
+    if (a.book != "plain" && a.book != "fast" && a.book != "fast-map") return false;
     if (a.workload == "w4") return !files;
     if (a.workload == "w3") return files && a.locate > 0 && a.locate <= 0xFFFF;
     return files && (a.workload == "w1" || a.workload == "w2");
@@ -219,5 +220,6 @@ int main(int argc, char** argv) {
 
     if (a.workload == "w1") return measure<bench::DecodeOnly>(a, prefix, window, report);
     if (a.book == "fast") return measure<bench::FastBuild>(a, prefix, window, report);
+    if (a.book == "fast-map") return measure<bench::MapFastBuild>(a, prefix, window, report);
     return measure<bench::PlainBuild>(a, prefix, window, report);
 }
