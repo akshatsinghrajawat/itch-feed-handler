@@ -15,6 +15,8 @@ zcat <file>.gz | ./build/validate out/day --symbols <A>,<B>,<C>
 
 `out/day.txt` has the totals. `out/day-samples.txt` has single messages and `out/day-top10.csv` has ten levels of the three symbols every minute from 9:30 to 16:00. The last two are exchange data and `out/` is ignored by git.
 
+Times and memory figures here are from a Release build without sanitizers.
+
 ## Decoders against a second parser
 
 Run on the first 1 GiB of the compressed file, no differences. The command is in `docs/data.md`. It says nothing about the book.
@@ -26,13 +28,13 @@ Run on the first 1 GiB of the compressed file, no differences. The command is in
 zcat <file>.gz | ./build/compare
 ```
 
-Ten synthetic seeds of ten million book messages each show no difference. Neither does the whole sample day, 268744780 messages, with a peak of 2020 MiB.
+Ten synthetic seeds of ten million book messages each show no difference. Neither does the whole sample day, 268744780 messages, with a peak of 1406 MiB.
 
 It compares the best bid and ask, order count, total shares and the callback after every message, and every order in queue order every million messages. It shows the fast book does what the plain one does. It says nothing about whether either has read the spec correctly. The synthetic stream keeps only a few thousand orders live, far fewer than the real day.
 
 ## Anomaly counts
 
-The whole sample day, `validate` with three symbols: it reached the end, took 844 seconds and peaked at 1248 MiB. Every decoder counter is zero. So is every anomaly except these two:
+The whole sample day, `validate` with three symbols: it reached the end, took 192 seconds and peaked at 685 MiB. Every decoder counter is zero. So is every anomaly except these two:
 
 | counter | count |
 |---|---|
