@@ -186,6 +186,11 @@ int measure(const Arguments& a, const Frames& prefix, const Frames& window, std:
 int main(int argc, char** argv) {
     Arguments a;
     if (!parse(argc, argv, a)) return usage();
+#ifdef ITCH_EXPECT_SANITIZERS
+    // -O3 doesn't switch the sanitizers off, and a cached ITCH_SANITIZE=ON is easy to miss
+    std::fprintf(stderr, "this is a sanitizer build, configure with -DITCH_SANITIZE=OFF\n");
+    return 2;
+#endif
     if (!bench::pin(a.cpu)) {
         std::fprintf(stderr, "cannot pin to core %d\n", a.cpu);
         return 2;
