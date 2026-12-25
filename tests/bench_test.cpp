@@ -91,6 +91,21 @@ void one_symbol_only() {
     CHECK(types == ('S' * 65536ull + 'A' * 256 + 'D'));
 }
 
+void the_next_message_is_the_next_one() {
+    Feed feed;
+    feed.event('O');
+    feed.add(1, 10, 'B', 1, 1);
+    feed.erase(1, 10);
+    std::vector<char> now;
+    std::vector<char> next;
+    CHECK(bench::each_message_and_next(feed.done(), [&](auto m, auto n) {
+              now.push_back(static_cast<char>(m[0]));
+              next.push_back(n.empty() ? '.' : static_cast<char>(n[0]));
+          }) == now.size());
+    CHECK(now.size() >= 3 && next.back() == '.');
+    CHECK(std::equal(now.begin() + 1, now.end(), next.begin()));
+}
+
 void runs_agree_with_the_reference_run() {
     const Stream day = synthetic::make_stream({.seed = 2, .churn = 50'000, .symbols = 8});
     const Parts p = split(day, {.start = 34'200ull * 1'000'000'000 + 10'000'000});
@@ -127,6 +142,11 @@ void runs_agree_with_the_reference_run() {
 
     const bench::Round fast = bench::throughput<bench::FastBuild>(p.prefix, p.window);
     CHECK(fast.checksum == r.checksum && fast.messages == r.messages);
+    const bench::Round early = bench::throughput<bench::FastBuild, true>(p.prefix, p.window);
+    CHECK(early.checksum == r.checksum && early.messages == r.messages);
+    const auto early_by_type = std::make_unique<bench::ByType>();
+    CHECK((bench::latency<bench::FastBuild, true>(p.prefix, p.window, *early_by_type).checksum ==
+           r.checksum));
 
     const bench::Round decode = bench::throughput<bench::DecodeOnly>(p.prefix, p.window);
     CHECK(decode.checksum != 0 && decode.messages == r.messages);
@@ -140,6 +160,7 @@ int main() {
     histogram_extremes();
     cut_at_the_edges();
     one_symbol_only();
+    the_next_message_is_the_next_one();
     runs_agree_with_the_reference_run();
     std::puts("ok");
 }

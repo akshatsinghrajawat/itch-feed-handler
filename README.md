@@ -32,7 +32,7 @@ I'm using Nasdaq's sample file for 30 December 2019, about 3.5 GB compressed. I 
 
 ## Numbers
 
-The fast book takes a median 259 ns a message, about 3.86 million messages a second, decoding and building every symbol's book on one pinned core of an i5-1135G7 with turbo off. The same book with `std::map` price levels takes 476 ns and the plain book 622 ns. That is the first 67 minutes of trading on the sample day, replayed from memory as fast as it will go, which keeps the caches warmer than a live feed would. It says nothing about tick-to-trade or wire-to-book latency. The method, percentiles and limits are in `docs/benchmark-methodology.md`.
+The fast book takes a median 259 ns a message, about 3.86 million messages a second, decoding and building every symbol's book on one pinned core of an i5-1135G7 with turbo off. The same book with `std::map` price levels takes 476 ns and the plain book 622 ns. That is the first 67 minutes of trading on the sample day, replayed from memory as fast as it will go, which keeps the caches warmer than a live feed would. Looking one message ahead and prefetching its slot in the order table brings the fast book to 226 ns, against 262 ns without it in the same session. That needs the next message to have arrived already, which a replay from memory always has. It says nothing about tick-to-trade or wire-to-book latency. The method, percentiles and limits are in `docs/benchmark-methodology.md`.
 
 ## What could be wrong
 

@@ -1,7 +1,8 @@
 // bench <w1|w2|w3|w4> --cpu N [--prefix file --window file] [--locate N] [--rounds N] [--out file]
 // w1 decodes the window, w2 also builds every book, w3 does w2 for the one symbol at --locate,
 // w4 is w2 on the synthetic stream and needs no files. --book picks plain (default), fast, or fast-map for the
-// fast book on std::map price levels. prefix and window come from cut_window.
+// fast book on std::map price levels. --prefetch on, for the two fast books, looks one message ahead.
+// prefix and window come from cut_window.
 // Exits with 1 if a round's checksum is wrong or the window met an unknown order.
 
 #include <algorithm>
@@ -30,6 +31,7 @@ struct Arguments {
     std::string window;
     std::string out;
     std::string book = "plain";
+    std::string prefetch = "off";
     int cpu = -1;
     int locate = -1;
     int rounds = 3;
@@ -38,7 +40,8 @@ struct Arguments {
 int usage() {
     std::fprintf(stderr,
                  "usage: bench <w1|w2|w3|w4> --cpu N [--prefix file --window file] [--locate N]\n"
-                 "             [--book plain|fast|fast-map] [--rounds N] [--out file]\n");
+                 "             [--book plain|fast|fast-map] [--prefetch on|off] [--rounds N]\n"
+                 "             [--out file]\n");
     return 2;
 }
 
@@ -58,6 +61,7 @@ bool parse(int argc, char** argv, Arguments& a) {
         else if (key == "--window") a.window = value;
         else if (key == "--out") a.out = value;
         else if (key == "--book") a.book = value;
+        else if (key == "--prefetch") a.prefetch = value;
         else if (key == "--cpu") { if (!number(value, a.cpu)) return false; }
         else if (key == "--locate") { if (!number(value, a.locate)) return false; }
         else if (key == "--rounds") { if (!number(value, a.rounds)) return false; }
@@ -66,6 +70,9 @@ bool parse(int argc, char** argv, Arguments& a) {
     const bool files = !a.prefix.empty() && !a.window.empty();
     if (a.cpu < 0 || a.rounds < 1) return false;
     if (a.book != "plain" && a.book != "fast" && a.book != "fast-map") return false;
+    if (a.prefetch != "on" && a.prefetch != "off") return false;
+    // the plain book has nothing to prefetch, and w1 has no book
+    if (a.prefetch == "on" && (a.book == "plain" || a.workload == "w1")) return false;
     if (a.workload == "w4") return !files;
     if (a.workload == "w3") return files && a.locate > 0 && a.locate <= 0xFFFF;
     return files && (a.workload == "w1" || a.workload == "w2");
@@ -103,7 +110,7 @@ std::string percentiles(const bench::Histogram& h, double rate) {
            ',' + ns(h.percentile(99.9)) + ',' + ns(h.percentile(99.99)) + ',' + ns(h.max());
 }
 
-template <class State>
+template <class State, bool Prefetch = false>
 int measure(const Arguments& a, const Frames& prefix, const Frames& window, std::string report) {
     const double rate = bench::ticks_per_ns();
 
@@ -128,7 +135,7 @@ int measure(const Arguments& a, const Frames& prefix, const Frames& window, std:
     double slowest = 0;
     double fastest = 0;
     for (int i = 1; i <= a.rounds; ++i) {
-        const bench::Round r = bench::throughput<State>(prefix, window);
+        const bench::Round r = bench::throughput<State, Prefetch>(prefix, window);
         check(r);
         allocations += r.allocations;
         const double ns = static_cast<double>(r.ticks) / rate / static_cast<double>(r.messages);
@@ -142,7 +149,7 @@ int measure(const Arguments& a, const Frames& prefix, const Frames& window, std:
     const auto by_type = std::make_unique<bench::ByType>();
     double fenced = 0;
     for (int i = 0; i < a.rounds; ++i) {
-        const bench::Round r = bench::latency<State>(prefix, window, *by_type);
+        const bench::Round r = bench::latency<State, Prefetch>(prefix, window, *by_type);
         check(r);
         fenced += static_cast<double>(r.ticks) / rate / static_cast<double>(r.messages);
     }
@@ -200,6 +207,7 @@ int main(int argc, char** argv) {
     Frames window;
     std::string report = "workload: " + a.workload + '\n' +
                          (a.workload == "w1" ? "" : "book: " + a.book + '\n') +
+                         (a.workload == "w1" ? "" : "prefetch: " + a.prefetch + '\n') +
                          bench::environment(a.cpu);
     if (a.workload == "w4") {
         synthetic_day(prefix, window);
@@ -224,7 +232,14 @@ int main(int argc, char** argv) {
     }
 
     if (a.workload == "w1") return measure<bench::DecodeOnly>(a, prefix, window, report);
-    if (a.book == "fast") return measure<bench::FastBuild>(a, prefix, window, report);
-    if (a.book == "fast-map") return measure<bench::MapFastBuild>(a, prefix, window, report);
+    const bool ahead = a.prefetch == "on";
+    if (a.book == "fast") {
+        return ahead ? measure<bench::FastBuild, true>(a, prefix, window, report)
+                     : measure<bench::FastBuild>(a, prefix, window, report);
+    }
+    if (a.book == "fast-map") {
+        return ahead ? measure<bench::MapFastBuild, true>(a, prefix, window, report)
+                     : measure<bench::MapFastBuild>(a, prefix, window, report);
+    }
     return measure<bench::PlainBuild>(a, prefix, window, report);
 }

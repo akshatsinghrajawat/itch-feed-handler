@@ -33,6 +33,21 @@ std::uint64_t each_message(std::span<const std::byte> frames, F&& f) {
     }
 }
 
+// The same walk, but f also sees the message after the one it is on, empty at the last one.
+template <class F>
+std::uint64_t each_message_and_next(std::span<const std::byte> frames, F&& f) {
+    itch::FrameReader reader(frames);
+    std::uint64_t count = 0;
+    itch::Frame frame = reader.next();
+    while (frame.status == itch::FrameStatus::message) {
+        const itch::Frame ahead = reader.next();
+        f(frame.message, ahead.message);
+        frame = ahead;
+        ++count;
+    }
+    return count;
+}
+
 // Decode only. Folds in fields from both ends of each message so none of the decoding is dead.
 struct DecodeOnly {
     std::uint64_t sum = 0;
@@ -70,6 +85,12 @@ struct BookBuild {
         book.on(m);
     }
 
+    void ahead(std::span<const std::byte> next) const noexcept
+        requires requires(const Book& b) { b.prefetch(next); }
+    {
+        book.prefetch(next);
+    }
+
     static constexpr bool keeps_state = true;
     std::uint64_t checksum() const { return differential::state_hash(book); }
     std::uint64_t unknown_references() const noexcept { return book.anomalies().unknown_reference; }
@@ -97,7 +118,8 @@ std::unique_ptr<State> prepare(std::span<const std::byte> prefix, itch::Counters
     return state;
 }
 
-template <class State>
+// With Prefetch the book is shown each message one step early.
+template <class State, bool Prefetch = false>
 Round throughput(std::span<const std::byte> prefix, std::span<const std::byte> window) {
     itch::Counters counters;
     const auto state = prepare<State>(prefix, counters);
@@ -105,7 +127,14 @@ Round throughput(std::span<const std::byte> prefix, std::span<const std::byte> w
     Round round;
     const std::uint64_t allocated = allocation_count();
     const std::uint64_t from = start_ticks();
-    round.messages = each_message(window, [&](auto m) { itch::dispatch(m, *state, counters); });
+    if constexpr (Prefetch) {
+        round.messages = each_message_and_next(window, [&](auto m, auto next) {
+            state->ahead(next);
+            itch::dispatch(m, *state, counters);
+        });
+    } else {
+        round.messages = each_message(window, [&](auto m) { itch::dispatch(m, *state, counters); });
+    }
     round.ticks = stop_ticks() - from;
     round.allocations = allocation_count() - allocated;
     round.checksum = state->checksum();
@@ -115,20 +144,32 @@ Round throughput(std::span<const std::byte> prefix, std::span<const std::byte> w
 
 using ByType = std::array<Histogram, 256>;
 
-// The histogram is written after the second reading, outside what is measured.
-template <class State>
+// The histogram is written after the second reading, outside what is measured. A prefetch for the
+// next message is inside it, it is part of the cost.
+template <class State, bool Prefetch = false>
 Round latency(std::span<const std::byte> prefix, std::span<const std::byte> window, ByType& out) {
     itch::Counters counters;
     const auto state = prepare<State>(prefix, counters);
     const std::uint64_t unknown = state->unknown_references();
     Round round;
-    round.messages = each_message(window, [&](auto m) {
-        const std::uint64_t from = start_ticks();
-        itch::dispatch(m, *state, counters);
-        const std::uint64_t ticks = stop_ticks() - from;
+    const auto record = [&](auto m, std::uint64_t ticks) {
         out[std::to_integer<std::size_t>(m.front())].record(ticks);
         round.ticks += ticks;
-    });
+    };
+    if constexpr (Prefetch) {
+        round.messages = each_message_and_next(window, [&](auto m, auto next) {
+            const std::uint64_t from = start_ticks();
+            state->ahead(next);
+            itch::dispatch(m, *state, counters);
+            record(m, stop_ticks() - from);
+        });
+    } else {
+        round.messages = each_message(window, [&](auto m) {
+            const std::uint64_t from = start_ticks();
+            itch::dispatch(m, *state, counters);
+            record(m, stop_ticks() - from);
+        });
+    }
     round.checksum = state->checksum();
     round.unknown_in_window = state->unknown_references() - unknown;
     return round;

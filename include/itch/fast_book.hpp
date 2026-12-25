@@ -6,9 +6,11 @@
 #include <memory>
 #include <memory_resource>
 #include <new>
+#include <span>
 #include <utility>
 #include <vector>
 
+#include "itch/bytes.hpp"
 #include "itch/capacity.hpp"
 #include "itch/levels.hpp"
 #include "itch/messages.hpp"
@@ -51,6 +53,27 @@ public:
 
     BasicFastBook(const BasicFastBook&) = delete;
     BasicFastBook& operator=(const BasicFastBook&) = delete;
+
+    // Takes the raw bytes of a message that is still to come. Changes nothing. Every book message
+    // has its order reference at offset 11, a replace has the new one at 19 as well.
+    void prefetch(std::span<const std::byte> m) const noexcept {
+        if (m.size() < 19) return;  // the shortest book message
+        switch (static_cast<char>(m[0])) {
+            case 'U':
+                if (m.size() >= 27) table_.prefetch(load_be64(m.data() + 19));
+                [[fallthrough]];
+            case 'A':
+            case 'F':
+            case 'E':
+            case 'C':
+            case 'X':
+            case 'D':
+                table_.prefetch(load_be64(m.data() + 11));
+                break;
+            default:
+                break;
+        }
+    }
 
     void on(const AddOrder& m) { add(m); }
     void on(const AddOrderMpid& m) { add(m.order); }

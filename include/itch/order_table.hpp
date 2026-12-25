@@ -35,6 +35,9 @@ public:
         }
     }
 
+    // Only asks for the cache line a lookup of this key would start at.
+    void prefetch(std::uint64_t key) const noexcept { __builtin_prefetch(&slots_[home(key)]); }
+
     // the caller has checked that the key isn't there
     void insert(std::uint64_t key, std::uint32_t value) {
         assert(key != 0 && find(key) == nullptr);

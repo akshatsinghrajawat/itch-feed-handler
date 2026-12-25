@@ -11,6 +11,8 @@ How I measure, and what came out. The results for W2 are at the end. W1, W3 and 
 
 `--book plain`, `--book fast` or `--book fast-map` picks the book for W2, W3 and W4. The last two are the same fast book, with sorted arrays or `std::map` for the price levels (ADR-007).
 
+`--prefetch on`, for the two fast books, reads one message ahead and asks for the order table slot it will need before handling the current one. A replay from memory always has the next message. A live feed has it only if it has already arrived.
+
 The window starts at 9:30 and ends at 16:00 or at 2 GiB, whichever comes first, so on a busy day it is the first part of the session. The pre-market isn't timed, it is mostly directory and status messages. Before every round the book is rebuilt from everything before 9:30, and a round that meets an unknown order inside the window fails.
 
 ## What is measured
@@ -85,3 +87,16 @@ Fenced latency in ns, the range over the three runs:
 The longest single message in `plain` took 152 to 156 ms in all three runs. I haven't found out which one or why.
 
 Earlier runs with a browser open and `cpu7` online spread by up to 18%, and I don't use them.
+
+### Prefetching the next order's slot
+
+The same window, build and machine, `fast` only, with `--prefetch` off and on taking turns, three runs of three rounds each.
+
+| | ns per message, median of 9 rounds | lowest to highest | p50 | p99 | p99.9 |
+|---|---|---|---|---|---|
+| off | 262.2 | 261.5 to 263.0 | 297 | 873 | 3915 |
+| on | 225.6 | 224.8 to 225.7 | 231 | 767 | 2698 to 3068 |
+
+That is 14% less time per message, or 16% more messages a second (4.43 million against 3.81). The percentiles are fenced latency in ns. Every checksum matched and there were no allocations in the window. The files are `bench/results/w2-prefetch-*.txt`.
+
+I expect the gain comes from the table slot already being in cache when the lookup runs. I haven't counted cache misses, so that is not shown. I haven't run it with `fast-map`.

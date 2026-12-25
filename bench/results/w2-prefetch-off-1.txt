@@ -1,0 +1,46 @@
+workload: w2
+book: fast
+prefetch: off
+cpu: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz
+pinned_core: 3
+governor: performance
+intel_no_turbo: 1
+ram: 16131132 kB
+kernel: 7.0.0-44-generic
+compiler: 15.2.0
+flags: -O3 -march=native -fno-plt
+binary_fnv1a: 4d45885e29f9fa03
+prefix: data/prefix.itch fnv1a 10861650956103269757
+window: data/window.itch fnv1a 15044961284257789039
+window_messages: 70189870
+tsc_ticks_per_ns: 2.4
+
+round,messages_per_second,ns_per_message,khz_after
+1,3801836.3,263.0,2400000
+2,3802536.9,263.0,2400000
+3,3812452.1,262.3,2400000
+spread_percent: 0.3
+
+latency_ns,samples,p50,p99,p99.9,p99.99,max
+timer_alone,70189870,21.1,21.9,21.9,21.9,116115.6
+all,210569610,297.2,872.6,3914.9,5819.7,135245.5
+A,93215427,257.5,674.2,3597.5,5502.2,135245.5
+C,75543,270.8,1031.3,4549.9,8888.5,11973.4
+D,88481790,343.5,846.1,3809.1,5608.1,128668.1
+E,3810747,290.6,1057.8,4761.5,9523.4,98194.3
+F,2137344,231.1,753.6,3491.7,5290.6,91541.7
+H,78,168.2,559.7,559.7,559.7,559.7
+I,27408,54.2,204.6,502.2,4126.6,5106.7
+J,42,151.7,569.6,569.6,569.6,569.6
+L,24,74.0,435.3,435.3,435.3,435.3
+P,886476,108.7,555.1,4232.4,8465.2,90864.6
+Q,26745,181.5,541.9,3597.5,7195.4,10572.1
+S,3,383.2,402.2,402.2,402.2,402.2
+U,19393620,475.8,1084.2,4444.0,8465.2,126639.3
+X,2514213,237.7,713.9,1004.9,5396.4,125481.1
+Y,150,77.3,475.8,490.7,490.7,490.7
+mean_fenced_ns: 331.8
+fenced_mean_not_below_throughput_cost: yes
+allocations_in_window: 0
+peak_rss_mib: 3383
+checksums_match: yes
