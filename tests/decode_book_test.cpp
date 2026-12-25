@@ -110,8 +110,7 @@ void fixtures() {
 void wrong_lengths() {
     for (const Bytes* good : {&add, &add_mpid, &executed, &executed_price, &cancel, &erase,
                               &replace}) {
-        Bytes shorter = *good;
-        shorter.pop_back();
+        const Bytes shorter(good->begin(), good->end() - 1);
         Bytes longer = *good;
         longer.push_back(std::byte{0});
 

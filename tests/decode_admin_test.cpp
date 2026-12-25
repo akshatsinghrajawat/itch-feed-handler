@@ -123,8 +123,7 @@ void fixtures() {
 void wrong_lengths() {
     for (const Bytes* good : {&event, &directory, &action, &reg_sho, &participant, &decline,
                               &breach, &ipo}) {
-        Bytes shorter = *good;
-        shorter.pop_back();
+        const Bytes shorter(good->begin(), good->end() - 1);
         Bytes longer = *good;
         longer.push_back(std::byte{0});
 

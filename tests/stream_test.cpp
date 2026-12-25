@@ -123,7 +123,7 @@ void longest_frame() {
     Feed feed;
     feed.event('O');
     feed.event('C');
-    input.insert(input.end(), feed.out.begin(), feed.out.end());
+    for (const std::byte b : feed.out) input.push_back(b);
     end_marker(input);
 
     for (const std::size_t piece : {1u, 4096u}) {

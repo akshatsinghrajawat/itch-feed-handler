@@ -127,7 +127,8 @@ private:
     std::size_t limit_;
     std::size_t used_ = 0;
     std::unique_ptr<LevelRef[]> entries_;
-    std::array<std::uint32_t, 30> free_{};
+    // one per value countr_zero can return for 32 bits
+    std::array<std::uint32_t, 33> free_{};
 };
 
 // std::map, with its nodes from a pool over a buffer of fixed size. The baseline.
