@@ -20,4 +20,6 @@ Three designs:
 
 B's arrays come from one arena. Blocks are powers of two from 8 entries up, with a free list per size. There is no limit per symbol, only the arena as a whole. A freed block serves only its own size, so the arena can run out with space still on the free lists. A side that empties keeps its block. The arena holds 17,039,360 entries. Going by the peaks, the day needs under 3.9 million, counting rounding and outgrown blocks.
 
-A is what I have to beat. B's weak case is a new price far from the best on a deep side, where it moves thousands of entries. I haven't measured how often that happens, and I haven't timed either one on a pinned core, so this isn't decided.
+I'm using B. On the first 67 minutes of the sample day the fast book took a median 259 ns a message with B and 476 ns with A, about 1.8 times as much, with the same order table and pools under both. p99 and p99.9 were lower with B as well (`docs/benchmark-methodology.md`).
+
+B's weak case is a new price far from the best on a deep side, where it moves thousands of entries. I haven't measured how often that happens or what it costs by itself. I also haven't measured why B is faster; I expect it is the cache, and I haven't counted misses to show it.

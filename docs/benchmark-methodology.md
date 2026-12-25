@@ -1,6 +1,6 @@
 # Benchmark methodology
 
-No results yet. This is how I intend to get them.
+How I measure, and what came out. The results for W2 are at the end. W1, W3 and W4 haven't been run.
 
 ## Workloads
 
@@ -27,15 +27,18 @@ Allocations inside the timed window are counted through a replaced operator new 
 
 ## Machine
 
-i5-1135G7, one pinned core, performance governor, turbo off:
+i5-1135G7, one pinned core, performance governor, turbo off, the core's other hardware thread offline, and every other program closed:
 
 ```
 sudo snap stop auto-cpufreq
 echo performance | sudo tee /sys/devices/system/cpu/cpu3/cpufreq/scaling_governor
 echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo
+echo 0 | sudo tee /sys/devices/system/cpu/cpu7/online
 ```
 
-`sudo snap start auto-cpufreq` and writing 0 to `no_turbo` put it back.
+`sudo snap start auto-cpufreq`, writing 0 to `no_turbo` and 1 to `cpu7/online` put it back. `cpu7` shares a core with `cpu3` on this machine; `thread_siblings_list` says which one does.
+
+`build/` must have `ITCH_SANITIZE=OFF`. The setting is cached and `Release` doesn't clear it, so `bench` refuses to run in a sanitizer build.
 
 ## Running
 
@@ -56,3 +59,29 @@ Before and after comparisons are interleaved, at least three rounds each, same w
 ## What flatters these numbers
 
 The window is in memory and replayed flat out, so the caches stay warm in a way they wouldn't for a live feed, which arrives far more slowly and between other work. Nothing here is wire to book or tick to trade, and I don't compare nanoseconds per message with anyone else's machine.
+
+## Results: W2, 25 December 2026
+
+Window: 70,189,870 messages from 9:30 to about 10:37 on the sample day, where it reached 2 GiB. GCC 15.2, `-O3 -march=native -fno-plt`. Three runs of three rounds for each book, taking turns. The files are in `bench/results/`.
+
+| book | ns per message, median of 9 rounds | lowest to highest | million messages a second |
+|---|---|---|---|
+| `fast`, sorted array levels | 259 | 258 to 262 | 3.86 |
+| `fast-map`, `std::map` levels | 476 | 475 to 480 | 2.10 |
+| `plain` | 622 | 618 to 627 | 1.61 |
+
+Within a run the rounds agree to 0.7% or better. Across the three runs they differ by up to 1.5%, the third being about 1% slower for every book. That is more than the 1% above, and the differences between books are many times larger.
+
+Fenced latency in ns, the range over the three runs:
+
+| book | p50 | p99 | p99.9 | p99.99 |
+|---|---|---|---|---|
+| `fast` | 291 to 297 | 846 | 3915 to 4127 | 5926 to 6031 |
+| `fast-map` | 436 to 449 | 1587 to 1666 | 4656 to 4761 | 6349 to 8677 |
+| `plain` | 582 to 595 | 1851 | 4973 to 5291 | 7618 to 8889 |
+
+`fast` and `fast-map` made no allocations in the window, `plain` made 273,894,036. Every checksum matched.
+
+The longest single message in `plain` took 152 to 156 ms in all three runs. I haven't found out which one or why.
+
+Earlier runs with a browser open and `cpu7` online spread by up to 18%, and I don't use them.
